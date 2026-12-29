@@ -1,6 +1,10 @@
 # podpod — design doc
 
-Status: draft v1 · Web app + server, invite-only accounts · iPhone + Mac · Mockups: [`mockups.html`](./mockups.html)
+Web app + server, invite-only accounts · used from iPhone and Mac · Mockups:
+[`mockups.html`](./mockups.html) (they predate the web-app decision and the pivot date: ignore
+CarPlay, the widget and follow/browse)
+
+This describes the target. §8 says what's built and what isn't.
 
 ## 1. Why
 
@@ -13,7 +17,7 @@ Specific failures this app fixes:
 | Apple Podcasts problem | podpod answer |
 |---|---|
 | No single list of everything unplayed; favors recent over catch-up | **The Stack** is the home screen and lists *all* eligible unplayed episodes, deterministically ordered |
-| "Follow in order" vs "discovering an old show" are treated the same | Per-subscription **mode**: `follow` (ranked, oldest first, always before) / `browse` (unranked, newest first, filler) (§4.3) |
+| "Keeping up" and "exploring the back catalog" are treated the same | Each show has a **pivot date**: after it, episodes play in order and come first; before it, they're filler, newest first (§4.3) |
 | Multi-part releases (1/4, 2/4…) get lost or played out of order | **Groups**: auto-detected + manual, played contiguously and in order, never preempted (§4.4) |
 | One accidental second of playback marks things as started/played | **Thresholds**: "started" needs ≥30 s of real playback; "played" needs reaching the end (§4.2) |
 | Stopping midway = the app thinks I moved on | **Nothing is ever inferred as abandoned.** An unfinished episode stays at the top until I finish it or explicitly dismiss it |
@@ -21,23 +25,26 @@ Specific failures this app fixes:
 ### Non-goals
 
 Video podcasts (filtered out entirely), recommendations, charts, "new episodes" feeds, social
-features, multi-user, Android/web, notifications on new episodes.
+features, native apps, notifications on new episodes.
 
-### Before building — a challenge
+### Why not an existing app
 
 Castro (inbox/queue triage), Overcast (priority podcasts + smart playlists) and Pocket Casts
 (filters + Up Next) each cover ~40 % of this. None do backlog-locking, group atomicity or
-"never assume abandoned". So building is justified — but spend 30 min with Castro first if you
-haven't; its queue model may change how you think about §4.
+"never assume abandoned". So building is justified.
 
 ## 2. Glossary
 
-- **Subscription (sub)**: a feed I follow, with my settings (rank, mode, filters, trims).
-- **Eligible episode**: belongs to an active sub, published on/after the sub's `listen_from`,
+- **Subscription (sub)**: a show I listen to, with my settings (rank, pivot date, filters, trims).
+- **Pivot date**: splits a show in two. By default, the moment I subscribed.
+- **New side**: episodes published on or after the pivot. Played oldest first.
+- **Old side**: episodes published before the pivot. Played newest first, as filler.
+- **Eligible episode**: belongs to an active sub, isn't older than the sub's age limit (§4.3),
   passes its filters, is audio, and is neither played nor dismissed.
 - **In progress**: eligible and has ≥ `started_threshold` (default 30 s) of *actual* playback.
 - **Item**: the unit the scheduler moves through — a single episode, or a whole group.
-- **Lock**: the scheduler's current commitment (a follow-mode sub's backlog, or a group). Derived, never stored (§4.3).
+- **Lock**: the scheduler's current commitment (a show's new side, or a group). Derived, never
+  stored (§4.3).
 
 ## 3. Product shape
 
@@ -45,13 +52,13 @@ haven't; its queue model may change how you think about §4.
 ┌──────────── Stack (home, the app) ────────────┐
 │ Now playing card                               │
 │ Unfinished  (in-progress, most recent first)   │
-│ Up next     (locked, then follow by rank)      │
-│ Browse      (round-robin filler, newest first) │
+│ Up next     (current show, then by rank)       │
+│ Older       (shows take turns, newest first)   │
 └────────────────────────────────────────────────┘
    │ toolbar: [Subscriptions] [Settings]  ← everything else is peripheral
    ├── Subscriptions: reorder (drag), add (search / URL / OPML)
    │     └── Subscription: Unplayed (stack order) · Played (newest first) · Hidden
-   │           └── Settings: mode, start point, filters, trims, jingles, groups
+   │           └── Settings: pivot, age limit, filters, trims, jingles, groups
    └── Now Playing (full screen)
 ```
 
@@ -78,63 +85,71 @@ doesn't make it "started", and a mis-tap that plays 2 s changes nothing visible.
 
 ### 4.2 Ordering inside a subscription
 
-Direction is per sub, defaulting from its mode: **follow → oldest first, browse → newest
-first** (`sort_order` overrides it, e.g. a narrative show discovered late that must start at
-episode 1). Key: `pub_date`, then `itunes:episode`, then parsed part index ("2/4"), then feed
-position. The tie-breakers matter: multi-part releases often share an identical `pubDate` to
-the second, and feeds list them in arbitrary order.
+The new side plays **oldest first**, the old side **newest first**. There is no per-show sort
+setting: moving the pivot covers it (pivot at the beginning = the whole show in order).
 
-**Groups always play in part order, whatever the sub's direction.** In a newest-first sub,
-the group is placed by its *newest* member's date, then played 1/4 → 4/4. Group members are
-pulled together into one item (so a series released over weeks, interleaved with standalone
-episodes, is played contiguously).
+Key: `pub_date`, then `itunes:episode`, then parsed part index ("2/4"), then feed position. The
+tie-breakers matter: multi-part releases often share an identical `pubDate` to the second, and
+feeds list them in arbitrary order.
 
-The sub's "Unplayed" list uses the same direction as the stack, so the two views never
-disagree. This replaces "unread always oldest first".
+**Groups always play in part order, on both sides.** Group members are pulled together into one
+item, so a series released over weeks, interleaved with standalone episodes, is played
+contiguously. On the new side a group is placed by its *oldest* remaining member's date, on the
+old side by its *newest*. A group that straddles the pivot belongs entirely to the new side:
+part 3 is no use without part 1.
 
-### 4.3 The Stack algorithm — modes are about *preemption*
+The sub's "Unplayed" list uses the same order as the stack, so the two views never disagree.
 
-The modes are two **scheduling classes**, not two flavours of the same thing:
+### 4.3 The Stack algorithm
 
-- **`follow`**: shows I keep up with. **Ranked** by me, oldest first, and **always ahead of any
-  browse show**. *Non-preemptible until drained*: once I've completed one episode of a follow
-  sub, I stay on it until its backlog is empty, even if a higher-ranked follow sub publishes.
-- **`browse`**: back catalogs I'm discovering. **Not ranked**, newest first, and only played
-  **when every follow backlog is empty** (filler). *Preemptible at every episode boundary*:
-  after each browse episode, any follow episode that arrived meanwhile goes first. Browse subs
-  take turns **round-robin**: the one played least recently goes next, one item per turn.
-- **Groups** are non-preemptible in either class: once I complete part 1, I get part 2 next.
+Each sub has three settings that matter here:
 
-Within the follow class, the lock is what makes the ranking safe: if nothing new ever arrived,
-the follow part of the stack would just be each backlog concatenated in rank order. The lock
-only decides *when a newly arrived episode from a higher-ranked sub may cut in*: not until the
-sub I'm in is drained.
+- **Rank**: every sub has one. I order the list.
+- **Pivot date** (`pivot_at`): the moment I subscribed by default, or the beginning, or a given
+  episode. It never moves by itself, so an episode never changes side unless I move the pivot.
+- **Age limit** (`oldest_at`), none by default: old-side episodes published before it are left
+  out. Setting it to the pivot means "no old episodes at all". It doesn't affect the new side.
+
+The two sides behave differently:
+
+- **New side**: always ahead of any old side. *Non-preemptible until drained*: once I've
+  completed a new-side episode of a show, I stay on that show until its new side is empty, even
+  if a higher-ranked show publishes. Then the highest-ranked show with new episodes is next.
+- **Old side**: only played **when every new side is empty**. *Preemptible at every episode
+  boundary*: an episode that arrives goes next, but never cuts off the one playing. Shows take
+  turns **round-robin**, one item each: the show I completed an episode of least recently goes
+  first, rank breaks ties.
+- **Groups** are non-preemptible on either side: once I complete part 1, I get part 2 next.
+
+The asymmetry is deliberate. The new side is catching up, so staying on one show makes sense. A
+back catalog may never run out, so staying there would mean hearing one show for months.
 
 ```text
 build_stack(subs, episodes, states, groups):
   E          = eligible episodes
   unfinished = E where listened_s ≥ threshold, ORDER BY last_played_at DESC
-  items(s)   = (E ∩ s) − unfinished, groups folded into single items, ordered per §4.2
+  new(s)     = (E ∩ s, on or after the pivot) − unfinished, groups folded, oldest first (§4.2)
+  old(s)     = (E ∩ s, before the pivot)      − unfinished, groups folded, newest first
 
   c = most recent episode with status = played AND status_source = 'completed'
   lock =
-    group(c)        if c ∈ group g and items still has members of g
-    sub(c)          elif sub(c).mode = follow and items(sub(c)) ≠ ∅
+    group(c)        if c ∈ group g and members of g remain
+    sub(c)          elif c is on the new side and new(sub(c)) ≠ ∅
     none            otherwise
 
-  follow = subs where mode = follow, ORDER BY rank
-  browse = subs where mode = browse,
-           ORDER BY last_completed_at(s) ASC NULLS FIRST, subscribed_at   -- round-robin turn
+  ranked = subs ORDER BY rank
+  turns  = subs ORDER BY last_completed_at(s) ASC NULLS FIRST, rank
 
   return unfinished
-       ++ remaining members of locked group (if any)
-       ++ items(locked sub) (if follow)
-       ++ concat(items(s) for s in follow, s ≠ locked)
-       ++ interleave(items(s) for s in browse)       -- B1[0], B2[0], B3[0], B1[1], …
+       ++ remaining members of the locked group (if any)
+       ++ new(locked sub) (if any)
+       ++ concat(new(s) for s in ranked, s ≠ locked)
+       ++ interleave(old(s) for s in turns)          -- S1[0], S2[0], S3[0], S1[1], …
+     without repeating an item
 ```
 
-Every input to the round-robin is derived from `episode_state` (the time of each sub's last
-completed episode), so the order is still deterministic and nothing extra is synced.
+Everything here is derived from subscriptions and `episode_state`, so there's no "current mode"
+or "whose turn" state to store or corrupt.
 
 Properties I want to hold (they become the unit tests):
 
@@ -142,33 +157,35 @@ Properties I want to hold (they become the unit tests):
 2. **Only three things move the stack**: new episodes arriving, me playing/marking, me
    reordering/reconfiguring.
 3. **Unfinished episodes never leave the top** without an explicit action.
-4. The lock is **derived** from `episode_state` (the last *completed* episode), so there's no
-   "current mode" state to sync or corrupt. Manually marking an episode played does not move
-   the lock — only listening to the end does.
+4. Manually marking an episode played does not move the lock — only listening to the end does.
+5. **No old-side episode is ever ahead of a new-side one**, except unfinished episodes and the
+   rest of a group I'm in.
 
-> ⚠️ **Consequence to watch: browse may starve.** With ~10 follow shows each publishing weekly,
-> the follow backlog may rarely be empty, so browse shows almost never play. If that's what you
-> want, good: that's what "filler" means. If not, the escape hatches (not in v1) are
-> "1 browse item every N follow items", or a manual "play a browse episode now". Wait and see
-> before adding one. See Q1.
->
-> Trap on the follow side: a `follow` sub with a huge backlog locks you in for weeks. Hence:
+What this gives:
 
-**Start point on subscribe.** Adding a sub asks "start from: *latest episode* / *a given
-episode* / *the beginning*", stored as `listen_from`. Earlier episodes stay browsable in the
-sub's "Hidden" tab and can be played manually, but aren't in the stack. "Catch me up" on a sub
-= set `listen_from = now`. Browse subs default to no start point (the whole catalog).
+| I want | Setting |
+|---|---|
+| Keep up with a show, and hear older episodes when there's nothing new | default |
+| Keep up, never hear older episodes | age limit = pivot |
+| Older episodes, but not the ones from before 2020 | age limit = 2020 |
+| A story from the start | pivot = the beginning |
+| "Catch me up" after falling behind | pivot = now; what I skipped joins the old side |
 
-**Switching modes.** browse → follow would otherwise queue the entire unheard catalog oldest
-first, which is almost never what you mean. So the switch asks for a start point, defaulting
-to "from now on". follow → browse just changes the class and direction.
+**A long story keeps me on it.** With the pivot at the beginning, a 200-episode show holds the
+lock until it's drained. That's intended. Its rank decides when I reach it, and completing a
+new-side episode of another show, picked by hand, moves the lock to that show. See Q6 for the
+case where I leave in the middle of an episode.
 
-**Manual play** (picking an episode from a sub's list) plays it without changing the ranking;
-if I cut it, it joins Unfinished like anything else.
+**Manual play** (picking an episode from a sub's list) doesn't change the ranking; if I cut it,
+it joins Unfinished like anything else. Episodes hidden by the age limit or a filter can still
+be played this way.
+
+**Import** uses the default like any other subscription: back catalogs of 30 shows are harmless
+on the old side.
 
 ### 4.4 Groups
 
-Auto-detection, run locally per sub after each feed refresh (deterministic ⇒ no need to sync):
+Auto-detection, run on the server after each feed refresh:
 
 1. Parse part markers from titles: `(\d+)\s*/\s*(\d+)`, `part(ie)?\s*(\d+)`, `épisode\s*(\d+)\s*(sur|/)\s*(\d+)`, `[IVX]+$`…
 2. `group_key` = title with the marker stripped, lowercased, punctuation-normalized.
@@ -176,7 +193,7 @@ Auto-detection, run locally per sub after each feed refresh (deterministic ⇒ n
    **even when released weeks apart**.
 4. Fallback signal: ≥2 episodes with identical `pubDate` and a common title prefix ≥ 60 %.
 
-Manual overrides (synced): "Group these…" multi-select, and "Not a group" to reject a false
+Manual overrides: "Group these…" multi-select, and "Not a group" to reject a false
 positive. Optional per-sub toggle: **hold incomplete series** — don't surface a group until
 all `part_total` parts are published (cheap once groups exist, great for binge listening).
 
@@ -193,28 +210,22 @@ so filters are debuggable and retroactive (they're evaluated, not baked into sto
 **Buttons move within an episode; the stack moves between episodes.** Two separate mechanisms:
 
 - **Every remote button is ±skip**: lock screen, Control Center, car Now Playing screen,
-  steering wheel, AirPods, Bluetooth. Handle skip-backward (15 s) / skip-forward (30 s), and
-  *disable* previous/next track so the system shows ±seconds icons. Physical buttons that only
-  send "next" / "previous" (steering wheels, AirPods gestures) are mapped to +30 / −15 s.
+  steering wheel, AirPods, Bluetooth. Physical buttons that only send "next" / "previous"
+  (steering wheels, AirPods gestures) skip within the episode too.
 - **Auto-advance** happens only when an episode *ends on its own*: the next stack item starts.
   No button does it.
 - **No "next episode" button on remote surfaces.** In this design "next" would mean "not this
   one right now", which leaves it in Unfinished. That's rare, and it's a decision to make on the
-  phone, not on a steering wheel. (A "double-press next = next episode" mapping is technically
-  possible; the spike tests it, but it delays every single press by ~0.5 s. Not planned.)
-- Native: `MPRemoteCommandCenter` (`skipBackwardCommand`/`skipForwardCommand` with
-  `preferredIntervals` 15/30, track commands remapped). Web: Media Session
-  `seekbackward`/`seekforward`, **plus** `previoustrack`/`nexttrack` mapped to −15/+30 s.
-  Spike round 1 (Safari 27.2) showed the lock screen keeps the ±skip icons even with the track
-  handlers set, and without them AirPods' double/triple press does nothing.
-- **Web limitation: iOS draws ±10 s icons and asks for 10 s.** A page can't change the icons.
-  It can ignore the requested 10 s and jump 15/30 anyway, at the cost of icons that don't
-  match. The spike lets you try both; default to 10/10 unless the mismatch doesn't bother you.
+  phone, not on a steering wheel.
+- Media Session `seekbackward`/`seekforward`, **plus** `previoustrack`/`nexttrack` mapped to
+  the same skips. The spike (§6.1) showed the lock screen keeps the ±skip icons even with the
+  track handlers set, and without them AirPods' double/triple press does nothing.
+- **±10 s, because that's what iOS draws.** A page can't change the icons or the requested
+  interval; jumping 15/30 s under a "10" icon is possible but confusing.
 
 Also:
 
-- Native: `AVPlayer` + `AVAudioSession(.playback, mode: .spokenAudio)`, background audio mode.
-  Web: one `<audio>` element reused for every episode (swapping `src` on `ended` is what keeps
+- One `<audio>` element reused for every episode (swapping `src` on `ended` is what keeps
   auto-advance alive in the background), `navigator.audioSession.type = 'playback'` where
   available.
 - **Smart rewind on resume**, scaled by pause length: < 1 min → 3 s, < 1 h → 10 s, else 20 s.
@@ -225,9 +236,9 @@ Also:
 
 ### 4.7 Downloads
 
-Keep the next **2 hours of listening** on the device (`prefetch_minutes`, default 120; Wi-Fi
-only option), whatever the number of episodes that takes. Delete played files after 24 h.
-Streaming works when not downloaded. No video enclosures.
+Keep the next **2 hours of listening** on the device (`prefetch_minutes`, default 120), whatever
+the number of episodes that takes. Delete played files after 24 h. Streaming works when not downloaded. No video enclosures. There's no Wi-Fi-only option: Safari
+doesn't tell a page which kind of connection it's on.
 
 The prefetch window, walking the stack from the top:
 
@@ -248,8 +259,8 @@ for item in stack:                       -- unfinished first, groups as their pa
   after it are always there, even when one alone is longer than 2 h.
 - Durations come from the feed and are sometimes wrong; they're corrected from the file once
   it's downloaded.
-- Storage stays bounded by time too: 2 h at ~64 kbps (server re-encode, §6.3) is ≈60 MB,
-  ≈120–230 MB at typical original bitrates.
+- Storage stays bounded by time too: 2 h is ≈120–230 MB at typical bitrates (≈60 MB if the
+  server re-encodes to ~64 kbps, §6.3).
 
 Downloads are only for listening offline and saving data, so they don't have to happen in the
 background. The stack is deterministic and changes slowly, so filling the window **every time
@@ -257,11 +268,9 @@ the app is opened or playing** covers nearly everything: the next items were usu
 on the previous open. The only miss is an episode published while the app was closed,
 when you then open it with no signal.
 
-- Native: background `URLSession` (a bonus, not a requirement).
-- Web: foreground `fetch` into IndexedDB/OPFS, played from a `blob:` URL. That avoids
-  answering Safari's byte-range requests from a service worker, a well-known gotcha.
-  With a server (§6.3), episodes can be re-encoded to mono ~64 kbps (≈30 MB/h) so prefetching
-  takes seconds.
+Mechanism: foreground `fetch` into IndexedDB/OPFS, played from a `blob:` URL. That avoids
+answering Safari's byte-range requests from a service worker, a well-known gotcha. Offline
+playback must only walk downloaded items: one that isn't saved fails right away.
 
 ### 4.8 Add podcasts
 
@@ -273,17 +282,14 @@ Subscriptions (paid) shows have no public RSS — they're unreachable for any th
 OPML export). The shortcut runs *Get Podcasts from Library*, then *Get Details of Podcast →
 Feed URL* for each show, and hands the list to podpod:
 
-- Web: open `https://<podpod>/import#feeds=<url-encoded list>` (a fragment, so the list never
+- It opens `https://<podpod>/import#feeds=<url-encoded list>` (a fragment, so the list never
   reaches server logs). One show per line, `<feed URL> <title>`; Apple-only shows have no URL.
   The same page takes an OPML file.
-- Native: a URL scheme, or better, an App Intent "Import feeds into podpod" that the shortcut
-  calls directly.
 
-Import screen: list each show by title, with its episode count once imported. Shows with no feed URL are
-listed as "Apple-only, can't import". Defaults for everything imported: **follow**, start
-point **from now on** (so 30 shows don't dump their back catalogs into the stack), ranked in
-import order, ready to re-rank. Distribute the shortcut as an iCloud link from the app's
-Settings.
+Import screen: list each show by title, with its episode count once imported. Shows with no feed
+URL are listed as "can't import". Imported shows get the default pivot (now), ranked in import
+order after existing ones, ready to re-rank. The import page explains how to build the shortcut;
+an iCloud link to it should replace that.
 
 ## 5. Ad / intro skipping — what's actually possible
 
@@ -298,13 +304,12 @@ Being honest here, because it determines whether this feature is an afternoon or
 3. **Jingle detection** — *more robust than fixed trims, and the right fix for intros.* I mark
    the jingle once on one episode (select a 3–8 s region). We store a compact fingerprint
    (log-mel spectrogram frames, a few KB). After each download, cross-correlate against the
-   first ~10 min (Accelerate/vDSP; cheap), and if the match score passes the threshold, start
+   first ~10 min (numpy, on the server; cheap), and if the match score passes the threshold, start
    playback at the jingle's end. Generalizes to *ad-break bumpers*: if a show uses a stinger
    before and after its ad breaks, mark both and skip between them. Effort: 3–5 sessions,
    mostly threshold tuning; risk: shows that vary their music.
-4. **Transcript + on-device LLM** (stretch): `SpeechAnalyzer` (iOS 26+) transcribes on device,
-   the Foundation Models framework classifies segments ("this episode is brought to you by…").
-   Feasible, fun, experimental, battery-hungry; run only while charging. 5+ sessions.
+4. **Transcript + LLM** (stretch): transcribe on the server, then classify segments ("this
+   episode is brought to you by…"). Feasible, but heavy for a small server. Experiment.
 
 Recommendation: ship 2 (for outros) + 3 (for intros/bumpers); treat 4 as a later experiment.
 
@@ -329,34 +334,18 @@ improvises) *and* nothing is inserted before them. Only you know which of those 
 Later, possibly: auto-detect a recurring intro by cross-correlating the first few minutes of
 two episodes of the same sub. The common segment is the intro, so you wouldn't need to mark it.
 
-**Hidden DAI trap for sync**: iPhone and Mac download the same episode separately and may get
-different ads ⇒ the same `position_s` points to different content. Usually the shift equals the
-pre-roll length difference. Mitigation later: store a short audio fingerprint around the saved
-position and re-anchor on the other device (re-uses the jingle matcher). For v1, accept it and
-rely on smart rewind.
+**DAI and positions**: two downloads of the same episode may carry different ads, so the same
+`position_s` could point to different content. The server therefore downloads each episode once
+and serves that copy to every device: positions and markers stay valid.
 
-## 6. Platform & tech stack — decided by a spike
+## 6. Platform & tech stack
 
-### 6.1 The decision
+### 6.1 The decision: a web app plus a small server
 
-Two viable shapes: **A, native** (Swift, iCloud, no server) and **B, a web app plus a small
-server**. The product core (stack engine, modes, groups, filters) is the same in both.
-What separates them is one question: **does a home-screen web app keep playing, skipping and
-auto-advancing on a locked iPhone, with AirPods and in the car?**
-
-A CarPlay *app* isn't needed to answer it. The stack decides what's next and advances by
-itself, so in the car you only need the Now Playing screen, ±skip and auto-advance. iOS gives
-those to any app that plays audio and reports what it's playing, web pages included.
-
-**M0 = the spike in [podpod-spike](https://github.com/ewjoachim/podpod-spike)**: a throwaway page (3-episode queue,
-lock-screen ±skip, auto-advance, offline copy, event log kept across reloads) run on the real
-iPhone, AirPods and car.
-
-- Auto-advance (locked and in the car), lock-screen ±skip and steering-wheel buttons all pass
-  → **B**.
-- Any of those fails → **A**.
-- "Resume hours later" failing is not a blocker on its own: tapping play on the phone before
-  driving off is livable.
+Decided 2026-12-29. The alternative was a native Swift app with iCloud sync and no server. One
+question separated them: **does a home-screen web app keep playing, skipping and auto-advancing
+on a locked iPhone?** A throwaway page,
+[podpod-spike](https://github.com/ewjoachim/podpod-spike), answered it.
 
 **Spike results** (2026-12-29, iPhone, Safari 27.2). Round 1 ran in a Safari tab, round 2 from
 the home-screen app:
@@ -375,75 +364,35 @@ Also learned: an episode that isn't saved fails right away when offline (`MEDIA_
 so offline playback must only walk downloaded items. In a Safari tab `storage.persist()` was
 refused, while the home-screen app got it granted: the real app runs from the home screen.
 
-So far nothing points to A. **Provisional decision: B.** Still open: the car (same commands as
-AirPods and the lock screen, so likely fine, but untested), long locked playback (40+ min, via the
-real-feed test) and resume hours later. If the car fails later, the hybrid escape hatch above
-still applies: a thin native player on the same server, without redoing the rest.
+**Still untested**: the car (same commands as AirPods and the lock screen, so likely fine), long
+locked playback (40+ min) and resuming hours later. Safari's behaviour can change with iOS
+releases: re-run the key tests after each major update.
 
-| | A: native | B: web + server |
-|---|---|---|
-| CarPlay | Full (list + Now Playing); needs entitlement | Now Playing only (enough: §6.1) |
-| Background downloads | Yes | No; prefetch while open (§4.7) |
-| Background playback, auto-advance | Solid | Works in a Safari tab (round 1); car and home-screen app to verify |
-| Skip intervals | Any (15/30) with matching icons | iOS shows ±10 s; can force 15/30 with mismatched icons |
-| Widgets, Siri/Shortcuts, Control Center | Yes | No (Shortcuts can still open URLs) |
-| Sync | CloudKit/`CKSyncEngine`: hardest correctness work | Not needed: one database on the server |
-| Feed refresh | Best-effort on device | Server, on a schedule |
-| Audio analysis (jingles) | On device, Accelerate | Server, ffmpeg + numpy; easier to debug |
-| DAI ads differ per device | Yes (§5 trap) | No, if the server serves one copy to all devices |
-| Mac | Second UI target | A browser tab / Add to Dock |
-| Cost | $99/yr Apple Developer Program, Xcode on Mac | Hosting (small VPS or similar), storage, bandwidth |
-| Dev loop | Xcode on the Mac, devices for testing | Anywhere, including cloud Claude sessions |
-| You run a server | No | Yes, permanently |
+### 6.2 Why not native
 
-Hybrid escape hatch: start with B, and if web playback disappoints later, add a thin native
-player that talks to the same server API. That swaps CloudKit for your own API, so no sync
-engine is ever needed.
+- **Given up**: a CarPlay app (the Now Playing screen is enough, since the stack decides what's
+  next), background downloads (§4.7), widgets, 15/30 s skip icons.
+- **Gained**: no sync engine (one database on the server), scheduled feed refresh, one audio copy
+  for every device, a single UI for iPhone and Mac, no $99/yr developer account, no Xcode.
+- **Cost**: running a server.
+- **Way back**: if web playback disappoints, a thin native player can use the same server API.
 
-### 6.2 Option A: native
+The full native design is in git history.
 
-**Swift + SwiftUI, native, multiplatform target (iOS + macOS).** Within the native option:
-background audio, `MPRemoteCommandCenter`, CarPlay, widgets and CloudKit are all native APIs;
-React Native/Flutter would fight every one of them.
+### 6.3 Architecture
 
-| Concern | Choice | Why |
-|---|---|---|
-| UI | SwiftUI, one multiplatform app target | Mac gets a sidebar layout for free-ish |
-| Local DB | **SQLite via GRDB** | Explicit schema, real SQL, unique constraints, easy migrations, testable |
-| Sync | **CloudKit private DB via `CKSyncEngine`** | Handles change tokens, push, retries; I own the merge |
-| Feeds | `URLSession` + `XMLParser` (or FeedKit) | ETag / If-Modified-Since for cheap refresh |
-| Audio | AVFoundation, MediaPlayer, Accelerate (jingles) | |
-| Background | `BGAppRefreshTask` for feed refresh, background `URLSession` for downloads | iOS schedules these when it likes; the stack is recomputed on open anyway |
-| CarPlay | `CPTemplateApplicationScene`, `CPListTemplate` + `CPNowPlayingTemplate` | Needs Apple-granted entitlement (§9) |
-| Widgets/Intents | WidgetKit + App Intents ("Play my stack") | Also gives Siri/Shortcuts for free |
-| Core logic | **`StackEngine` Swift package, pure functions, no Apple frameworks** | Unit-testable anywhere, including Linux CI |
-
-**Why not SwiftData + CloudKit** (the "zero sync code" option)? Its CloudKit mode forbids unique
-constraints and makes every attribute optional. Two devices that both create state for the same
-episode before syncing get **duplicate rows** that you must de-dupe by hand, and conflict
-resolution is opaque. With `CKSyncEngine`, the record name *is* the natural key
-(`episode_key`, subscription UUID), so duplicates are impossible by construction and I write
-an explicit per-field merge. ~1–2 more sessions of work, much less mystery.
-
-**Design principle: sync intent, derive everything else.** The episode catalog is re-fetchable
-from RSS on each device; group detection is deterministic; the lock is derived. Only what I
-*decided* or *did* goes to iCloud. That keeps the synced surface tiny (a few hundred records)
-and conflicts rare and meaningful.
-
-### 6.3 Option B (chosen): web app + server
-
-Decided 2026-12-29 after the spike (§6.1). Self-hosted as a single container.
+Self-hosted as a single container. *Planned* marks what isn't built yet.
 
 | Concern | Choice | Why |
 |---|---|---|
 | Backend | **FastAPI** on granian (ASGI) | JSON API + background jobs + file serving; OpenAPI → generated TS types for the client |
 | Database | **SQLite**, **SQLAlchemy 2 async** + `aiosqlite`, **Alembic** | One file, WAL, consistent online backups, nothing else to run. Async because the job loop shares the event loop: a sync query waiting on `busy_timeout` would freeze the server |
-| Jobs | `job` table + an asyncio worker started with the app | Feed refresh, downloads, ffmpeg re-encode, jingle matching. No Redis/Celery, no second container |
-| HTTP client | httpx with the SSRF guard below | Fetches feeds and audio for users |
-| Audio | ffmpeg (subprocess), numpy for matching | Re-encode to mono ~64 kbps; one copy served to every device |
+| Background work | A loop inside the app process (hence one worker) refreshes feeds every 30 min. *Planned*: audio downloads, jingle matching | No Redis/Celery, no second container |
+| HTTP client | httpx with the SSRF guard below | Fetches feeds, and later audio, for users |
+| Audio (*planned*) | Download once, serve the original file; numpy for jingle matching | Re-encoding with ffmpeg (mono ~64 kbps) is optional, later: smaller files, reliable seeking in VBR MP3s |
 | Login | **OIDC** (authorization code + PKCE) via Authlib; Google first | Providers are configuration; identities are (issuer, `sub`) |
-| Frontend | **TypeScript + Vite + Svelte 5** (no SvelteKit), vite-plugin-pwa, IndexedDB | Home-screen app; offline outbox; same origin as the API |
-| Static + audio serving | FastAPI `StaticFiles` (hashed assets, long cache) and `FileResponse` (range requests) behind the session check | No nginx coupling beyond the usual reverse proxy; `X-Accel-Redirect` is a later optimisation |
+| Frontend | **TypeScript + Vite + Svelte 5** (no SvelteKit). *Planned*: service worker, IndexedDB | Home-screen app; same origin as the API; offline later |
+| Static + audio serving | `StaticFiles` (hashed assets, long cache). *Planned*: `FileResponse` for audio (range requests) behind the session check | No nginx coupling beyond the usual reverse proxy; `X-Accel-Redirect` is a later optimisation |
 | Tooling | uv, ruff, ty, prek, pytest, Renovate, digest-pinned images, SHA-pinned Actions | |
 
 **Async SQLAlchemy rules:** every relationship is `lazy="raise"` (a forgotten eager load fails
@@ -453,8 +402,8 @@ connect. The stack engine stays a pure, synchronous function.
 
 #### Accounts, invites, admin
 
-- **Users with OIDC identities.** `user` ← `identity` (issuer, `sub`, email). A user can later
-  link more identities while signed in. **Never link by email automatically** (account takeover).
+- **Users with OIDC identities.** `user` ← `identity` (issuer, `sub`, email). *Planned*: linking
+  more identities while signed in. **Never link by email automatically** (account takeover).
   Real OIDC providers are a config entry (issuer, client id, secret); GitHub (plain OAuth2) or
   Apple (quirky, needs a paid developer account) would need adapters.
 - **Sign-up is by invite link only.** Anyone can *sign in* with the provider, but an identity
@@ -475,14 +424,14 @@ connect. The stack engine stays a pure, synchronous function.
   or signing out deletes the row.
 - **CSRF:** SameSite=Lax plus an `Origin` check on every state-changing request; the API only
   accepts JSON bodies.
-- **Risk to test early:** signing in from the *home-screen app* (separate cookie jar, leaves the
-  app for the provider's page). It needs the real server, so it's the first thing to check on
-  the deployed skeleton, before building features on top.
+- **To check on the phone:** signing in from the *home-screen app*. It has its own cookies,
+  separate from Safari's, and leaves the app for the provider's page.
 
 #### SSRF guard
 
 The server fetches URLs that users type in, on a machine where other services listen on
-loopback. Every outgoing fetch (feeds, artwork, audio, chapters) goes through one client that:
+loopback. Every fetch the server makes of a user-supplied URL (feeds today; audio and chapters
+later) goes through one client that:
 
 - allows only `http` and `https`;
 - resolves the host itself and **refuses any address that isn't globally routable**: loopback,
@@ -491,9 +440,12 @@ loopback. Every outgoing fetch (feeds, artwork, audio, chapters) goes through on
 - **connects to the address it checked**, so DNS rebinding between check and connect doesn't
   work. The check runs at connect time, so it applies to **every redirect** too;
 - ignores proxy environment variables, caps redirects (5), sets timeouts and maximum response
-  sizes (feeds 20 MB, audio 1 GB).
+  sizes (feeds 20 MB; planned for audio: 1 GB).
 
 This applies to every account, admins included.
+
+Artwork isn't fetched by the server: the browser loads it straight from the podcast's host, which
+therefore sees the listener's IP address (but no referrer).
 
 #### Deployment
 
@@ -505,7 +457,7 @@ variables. Back up `/data/podpod.db` (SQLite online backup); **`/data/audio` doe
 backing up**: it can always be downloaded again. The actual deployment configuration lives
 outside this repository.
 
-**Client** (home-screen web app):
+#### Client (*planned*)
 
 - **Stack engine** runs on the server. The client gets the projected stack (it's deterministic)
   and simply walks it while offline; it re-syncs when back online.
@@ -513,104 +465,34 @@ outside this repository.
   on reconnect. Per-field LWW (§7) against one server, so no peer-to-peer merges.
 - Playback per §4.6, downloads per §4.7, shell cached by a service worker.
 
-Effort compared to §8: sync (3–4) becomes server API + auth + outbox (≈2–3), plus ≈1 for
-accounts/invites/admin; CarPlay and widgets drop out; jingle matching gets easier.
-
 ## 7. Data schema
 
 One SQLite database on the server (§6.3). Three kinds of tables: **accounts**, the **shared
 catalog** (feeds and episodes, fetched once however many users subscribe), and **per-user
 state** (what each user decided or did). Timestamps are ISO 8601 UTC text; ids are UUIDs.
-The option-A (CloudKit) variant of this schema is in git history.
 
-### 7.1 Accounts
+**Tables that exist are defined in [`models.py`](../server/podpod/models.py)**: `user`,
+`identity`, `session`, `invite`, `feed`, `episode`, `subscription`. This section only covers what
+is still to build.
 
-```sql
-CREATE TABLE user (
-  id            TEXT PRIMARY KEY,
-  display_name  TEXT,
-  email         TEXT,                      -- last seen from the provider; display only
-  is_admin      INTEGER NOT NULL DEFAULT 0,
-  disabled_at   TEXT,                      -- NULL = active
-  invited_by_id TEXT REFERENCES user(id),
-  created_at    TEXT NOT NULL,
-  last_seen_at  TEXT
-);
+### 7.1 Change to `subscription`
 
-CREATE TABLE identity (                    -- one per (provider account) linked to a user
-  id             TEXT PRIMARY KEY,
-  user_id        TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
-  issuer         TEXT NOT NULL,            -- OIDC `iss`
-  subject        TEXT NOT NULL,            -- OIDC `sub`: the stable identifier
-  email          TEXT,
-  email_verified INTEGER NOT NULL DEFAULT 0,
-  created_at     TEXT NOT NULL,
-  last_login_at  TEXT,
-  UNIQUE (issuer, subject)
-);
+The table still has the earlier follow/browse model. The pivot (§4.3) changes it:
 
-CREATE TABLE session (
-  token_hash   TEXT PRIMARY KEY,           -- sha256 of the cookie value; the value isn't stored
-  user_id      TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
-  created_at   TEXT NOT NULL,
-  last_used_at TEXT NOT NULL,
-  expires_at   TEXT NOT NULL,
-  user_agent   TEXT
-);
+| Column | Change |
+|---|---|
+| `listen_from` | becomes `pivot_at`; NULL = the beginning |
+| `oldest_at` | new: age limit for the old side; NULL = none |
+| `rank` | unchanged, but used for every sub |
+| `mode`, `sort_order` | dropped |
 
-CREATE TABLE invite (
-  id            TEXT PRIMARY KEY,
-  token_hash    TEXT NOT NULL UNIQUE,      -- link shown once at creation
-  grants_admin  INTEGER NOT NULL DEFAULT 0,
-  note          TEXT,
-  created_by_id TEXT REFERENCES user(id),  -- NULL = created by the bootstrap CLI
-  created_at    TEXT NOT NULL,
-  expires_at    TEXT NOT NULL,
-  used_at       TEXT,
-  used_by_id    TEXT REFERENCES user(id),
-  revoked_at    TEXT
-);
-```
+Existing rows: *follow* keeps its `listen_from` as the pivot, so its older episodes become
+available on the old side. *Browse* gets `pivot_at` = `subscribed_at`. No age limit for either.
 
-### 7.2 Shared catalog (rebuildable from the network)
+### 7.2 Shared catalog: audio
 
 ```sql
-CREATE TABLE feed (
-  id            TEXT PRIMARY KEY,
-  url           TEXT NOT NULL UNIQUE,      -- updated on permanent (301) redirect
-  etag          TEXT,
-  last_modified TEXT,
-  fetched_at    TEXT,
-  last_error    TEXT,
-  title TEXT, author TEXT, artwork_url TEXT, description TEXT
-);
-
-CREATE TABLE episode (
-  id              TEXT PRIMARY KEY,
-  feed_id         TEXT NOT NULL REFERENCES feed(id),
-  guid_hash       TEXT NOT NULL,           -- sha1 of normalised guid (fallbacks below)
-  title           TEXT NOT NULL,
-  pub_date        TEXT NOT NULL,
-  duration_s      INTEGER,                 -- from feed; corrected from the file once known
-  enclosure_url   TEXT NOT NULL,
-  enclosure_type  TEXT,
-  is_video        INTEGER NOT NULL DEFAULT 0,
-  itunes_episode  INTEGER,
-  itunes_season   INTEGER,
-  episode_type    TEXT,                    -- full | trailer | bonus
-  feed_index      INTEGER,                 -- position in feed document (tie-break)
-  part_index      INTEGER,                 -- parsed "2" of "2/4"
-  part_total      INTEGER,                 -- parsed "4"
-  group_key       TEXT,                    -- auto-detected group (§4.4)
-  chapters_url    TEXT,
-  description     TEXT,
-  first_seen_at   TEXT NOT NULL,
-  gone_from_feed_at TEXT,                  -- feeds prune old items; keep the row
-  UNIQUE (feed_id, guid_hash)
-);
-CREATE INDEX episode_backlog ON episode(feed_id, pub_date, itunes_episode, part_index);
-
-CREATE TABLE audio_file (                  -- the server's re-encoded copy, shared by all users
+CREATE TABLE audio_file (                  -- the server's copy, shared by all users
   episode_id   TEXT PRIMARY KEY REFERENCES episode(id),
   path         TEXT,                       -- under /data/audio (not backed up)
   bytes        INTEGER,
@@ -619,41 +501,13 @@ CREATE TABLE audio_file (                  -- the server's re-encoded copy, shar
   error        TEXT,
   completed_at TEXT
 );
-
-CREATE TABLE job (
-  id         TEXT PRIMARY KEY,
-  kind       TEXT NOT NULL,                -- refresh_feed | fetch_audio | match_jingles
-  payload    TEXT NOT NULL,                -- JSON
-  run_after  TEXT NOT NULL,
-  attempts   INTEGER NOT NULL DEFAULT 0,
-  locked_at  TEXT,
-  last_error TEXT
-);
 ```
+
+`audio_file.status` doubles as the download queue, so there's no separate job table.
 
 ### 7.3 Per-user state ("what I decided / did")
 
 ```sql
-CREATE TABLE subscription (
-  id             TEXT PRIMARY KEY,
-  user_id        TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
-  feed_id        TEXT NOT NULL REFERENCES feed(id),
-  mode           TEXT NOT NULL DEFAULT 'follow' CHECK (mode IN ('follow','browse')),
-  rank           TEXT,                     -- fractional index; used only when mode = follow
-  sort_order     TEXT CHECK (sort_order IN ('oldest_first','newest_first')),
-                                           -- NULL = mode default (follow: oldest, browse: newest)
-  listen_from    TEXT,                     -- NULL = whole back catalog
-  subscribed_at  TEXT NOT NULL,            -- round-robin tie-break for browse
-  filters_json   TEXT NOT NULL DEFAULT '[]',
-  trim_start_s   INTEGER NOT NULL DEFAULT 0, -- fallback when no intro marker matches
-  trim_end_s     INTEGER NOT NULL DEFAULT 0,
-  speed          REAL,                     -- NULL = user default
-  hold_incomplete_groups INTEGER NOT NULL DEFAULT 0,
-  paused         INTEGER NOT NULL DEFAULT 0, -- out of the stack, still subscribed
-  updated_at     TEXT NOT NULL,
-  UNIQUE (user_id, feed_id)
-);
-
 -- One row per episode a user has *touched*. No row = untouched.
 CREATE TABLE episode_state (
   user_id         TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
@@ -701,12 +555,9 @@ CREATE TABLE audio_marker (                -- jingle matches on the server's cop
 
 CREATE TABLE user_settings (
   user_id             TEXT PRIMARY KEY REFERENCES user(id) ON DELETE CASCADE,
-  skip_back_s         INTEGER NOT NULL DEFAULT 15,
-  skip_fwd_s          INTEGER NOT NULL DEFAULT 30,
   default_speed       REAL    NOT NULL DEFAULT 1.0,
   started_threshold_s INTEGER NOT NULL DEFAULT 30,
   prefetch_minutes    INTEGER NOT NULL DEFAULT 120, -- listening time kept on device (§4.7)
-  wifi_only_downloads INTEGER NOT NULL DEFAULT 1,
   updated_at          TEXT NOT NULL
 );
 ```
@@ -724,86 +575,49 @@ Design notes:
 - **Per-field LWW**: `position` and `status` have their own clocks, so a pause on the Mac and a
   "mark played" on the phone, replayed from two offline outboxes, don't overwrite each other.
   `listened_s` merges with `max`.
-- **`rank` as a fractional index**: moving a sub writes one row. Kept (but ignored) when a sub
-  switches to browse, so switching back restores its place.
-- **No "browse turn" column**: the round-robin order comes from the newest completed
+- **`rank` as a fractional index**: moving a sub writes one row.
+- **No "whose turn" column**: the round-robin order comes from the newest completed
   `episode_state.status_at` per sub.
 - **Filters as JSON on the sub**: always edited as a unit. Shape:
   `[{"field":"title","op":"not_contains","value":"Best of","action":"exclude"}]`.
 - **`audio_marker` is per server copy**: offsets are only valid for the analysed file, which is
-  also the file every device plays (§5, DAI trap solved by serving one copy).
+  also the file every device plays (§5).
 - Many feeds only list their last 100–300 episodes; `gone_from_feed_at` keeps what we've seen.
 
-## 8. Effort estimate
+## 8. Status and roadmap
 
-Unit = a focused session (~half a day) with Claude writing most of the code and you driving
-Xcode and testing on device. Assumes you're comfortable reading Swift but not a seasoned iOS dev.
+**Built**: sign-in with Google, invite links, admin view; subscribe by feed URL, reorder, episode
+lists; import from Apple Podcasts and OPML; feed refresh. The app still uses follow/browse.
 
-| Feature | Effort | Risk | Notes |
-|---|---|---|---|
-| App skeleton, feed fetch/parse, subscribe by URL, sub episode lists | 2–3 | low | Feed parsing edge cases are a long tail |
-| Search (iTunes API) + OPML import | 0.5–1 | low | |
-| **StackEngine** (pure, tested) + Stack screen | 2–3 | low tech / **high design** | The product. Write the tests first. |
-| Started/played thresholds, never-abandon, undo | 0.5 | low | Falls out of the state model |
-| Modes, `listen_from`, lock | (in StackEngine) | low | |
-| Filters (+ "why hidden" display) | 1 | low | |
-| Groups: auto-detect + manual + hold-incomplete | 1.5–2 | medium | Heuristics are noisy; needs real feeds as fixtures |
-| Playback core: background, remote commands ±skip, smart rewind, interruptions, Bluetooth, per-sub speed | 2–3 | medium | Interruption/route-change edge cases |
-| Downloads (background session, retention) | 1.5–2 | medium | |
-| Fixed trims | 0.5 | low | |
-| Jingle matching (intro + ad bumpers) | 3–5 | medium-high | DSP threshold tuning |
-| Transcript + LLM ad detection | 5+ | high | Experiment |
-| iCloud sync with CKSyncEngine | 3–4 | **medium-high** | The hardest *correctness* work; needs two real devices |
-| Mac app (sidebar layout, same engine) | 1–2 | low-medium | More if you want it polished |
-| Widget + Control Center control + "Play my stack" intent | 1 | low | |
-| CarPlay | 1–2 | entitlement | Code is small; waiting on Apple isn't |
+**Next**, in order:
 
-**MVP (daily-drivable on iPhone):** skeleton + search + StackEngine + thresholds + modes +
-filters + playback + trims + streaming ≈ **9–13 sessions**. Everything listed ≈ 30–40.
+1. **Pivot date**: the schema change of §7.1 and the subscription screens.
+2. **Episode state and the stack engine**: `episode_state`, thresholds, undo, §4.3. A pure
+   function, tests first. This is the product.
+3. **Playback and audio**: server-side copy, player, remote buttons, smart rewind, trims, offline.
+4. **Groups, filters, jingle matching.** Groups and jingles need real feeds and tuning.
 
-### Suggested milestones
+Unscheduled: podcast search (§4.8), transcript-based ad detection, silence trimming.
 
-0. **M0 — platform spike** (≈1 session, mostly testing on the phone and in the car): run
-   [podpod-spike](https://github.com/ewjoachim/podpod-spike) and decide A or B (§6.1). The estimates below are for A;
-   §6.3 says what changes for B.
-1. **M1 — "I use it every day"** (iPhone only, streaming, no sync): everything in the MVP line.
-   Design the synced/local split from day one even though sync isn't wired yet.
-2. **M2 — "it's mine everywhere"**: downloads, groups, CloudKit sync, Mac app.
-3. **M3 — "it's nice"**: CarPlay, widgets, jingle matching.
-4. **M4 — experiments**: transcript-based ad detection, DAI position re-anchoring, silence trimming.
+## 9. Risks
 
-## 9. Practical prerequisites & risks
-
-- **Option A only: Apple Developer Program ($99/yr) is required**, even without sync. Three independent reasons:
-  CloudKit doesn't work with a free account; **CarPlay** needs the
-  `com.apple.developer.carplay-audio` entitlement, which you request from Apple and which must be
-  in a provisioning profile you can only create with a paid account (per Apple's guide, even the
-  CarPlay *Simulator* won't recognise an audio app without such a profile); and free-provisioned
-  apps expire after 7 days, so you'd reinstall from Xcode every week. Free is fine for M1
-  prototyping on your own phone, but not beyond.
-- **This cloud session can't build iOS apps** (Linux, no Xcode). Do the build/run loop with
-  Claude Code on your Mac. Keep `StackEngine` a plain Swift package so its tests also run on Linux
-  and in CI.
-- **CarPlay** entitlement: request it early (CarPlay contact form, accept the entitlement
-  addendum); turnaround is unpredictable.
-- **Option A: background feed refresh is best-effort** (iOS decides when `BGAppRefreshTask`
-  runs). That's fine: you don't want "new" notifications, and the stack refreshes when you open
-  the app. Option B refreshes on the server.
-- **Option B: Safari's web-app behaviour can change with iOS releases.** Re-run the spike's
-  key tests after each major iOS update.
+- **iOS releases can break web playback** (§6.1).
 - **Feed quality**: unstable GUIDs, wrong durations, multi-part episodes with identical
   timestamps, feeds that rewrite titles. Build a fixtures folder of real feeds early.
+- **Group detection is noisy**: heuristics on titles will need manual overrides.
 
 ## 10. Open questions
 
-- **Q1 — resolved:** browse always comes after follow, unranked, round-robin, newest first.
-  Remaining question: if browse starves in practice, which escape hatch do you want (§4.3)?
-- **Q2 — manual play of a follow-mode episode out of order** (e.g. ep 12 while 9–11 are
-  unplayed): should completing it lock onto that sub? Proposed: yes (it's a completion like
-  any other), but 9–11 stay ahead of 13 in its backlog.
+Numbers are kept from earlier versions; missing ones are resolved.
+
+- **Q2 — manual play out of order** (e.g. ep 12 while 9–11 are unplayed): should completing it
+  lock onto that sub? Proposed: yes (it's a completion like any other), but 9–11 stay ahead of
+  13.
 - **Q3 — Unfinished ordering**: most-recently-played first (proposed: "resume what I just
   paused") or by sub rank?
-- **Q4 — Mac role**: full listening device, or mostly a management console (reorder, filters,
-  marking jingles on a big waveform)? Changes how much Mac UI polish is worth.
 - **Q5 — Group contiguity**: a series released over weeks with standalone episodes in between:
   play the series contiguously (proposed) or interleave by date?
+- **Q6 — leaving a show in the middle of an episode**: I'm halfway through an episode of a long
+  story and pick another show by hand. When that episode ends, "unfinished first" brings the
+  story's episode straight back, and completing it locks onto the story again. Keep that, or put
+  the show I switched to ahead of other shows' unfinished episodes?
