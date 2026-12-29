@@ -7,7 +7,7 @@ forgotten eager load fail loudly). Ids are UUIDv7 strings (time-sortable).
 import datetime as dt
 import uuid
 
-from sqlalchemy import Boolean, ForeignKey, Index, MetaData, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, MetaData, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from podpod.db import UTCDateTime, utcnow
@@ -190,3 +190,26 @@ class Subscription(Base):
     updated_at: Mapped[dt.datetime] = mapped_column(default=utcnow, onupdate=utcnow)
 
     feed: Mapped[Feed] = relationship(lazy="raise")
+
+
+class EpisodeState(Base):
+    """What a user did with an episode. No row = never touched."""
+
+    __tablename__ = "episode_state"
+    __table_args__ = (
+        CheckConstraint("status IN ('played', 'dismissed')", name="status"),
+        CheckConstraint("status_source IN ('completed', 'manual')", name="status_source"),
+    )
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), primary_key=True)
+    episode_id: Mapped[str] = mapped_column(
+        ForeignKey("episode.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    # position_at and status_at are when it happened on the device: the latest wins.
+    position_s: Mapped[float] = mapped_column(default=0)
+    position_at: Mapped[dt.datetime | None]
+    listened_s: Mapped[float] = mapped_column(default=0)
+    last_played_at: Mapped[dt.datetime | None]
+    status: Mapped[str | None]  # NULL = open
+    status_source: Mapped[str | None]
+    status_at: Mapped[dt.datetime | None]

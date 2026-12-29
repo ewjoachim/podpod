@@ -1,0 +1,132 @@
+"""The listening stack: what plays next, as a pure function (docs/DESIGN.md §4.2 and §4.3)."""
+
+import datetime as dt
+import itertools
+from collections import defaultdict
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+from typing import Literal
+
+STARTED_THRESHOLD_S = 30
+
+# "too_old": before the pivot and past the age limit.
+Side = Literal["new", "old", "too_old"]
+Section = Literal["current", "unfinished", "new", "old"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class StackShow:
+    id: str
+    rank: str
+    pivot_at: dt.datetime | None = None
+    oldest_at: dt.datetime | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class StackEpisode:
+    id: str
+    show_id: str
+    pub_date: dt.datetime
+    feed_index: int = 0
+    itunes_episode: int | None = None
+    part_index: int | None = None
+    group_key: str | None = None
+    listened_s: float = 0
+    last_played_at: dt.datetime | None = None
+    status: str | None = None
+    completed_at: dt.datetime | None = None
+
+
+def side_of(pub_date: dt.datetime, pivot_at: dt.datetime | None, oldest_at: dt.datetime | None) -> Side:
+    if pivot_at is None or pub_date >= pivot_at:
+        return "new"
+    if oldest_at is not None and pub_date < oldest_at:
+        return "too_old"
+    return "old"
+
+
+def _age_key(e: StackEpisode) -> tuple[dt.datetime, int, int, int]:
+    """Sorts oldest first. Feeds list newest first, so a higher feed_index means older."""
+    return (e.pub_date, e.itunes_episode or 0, e.part_index or 0, -e.feed_index)
+
+
+def _started(e: StackEpisode) -> bool:
+    return e.last_played_at is not None and e.listened_s >= STARTED_THRESHOLD_S
+
+
+def _recently_played(e: StackEpisode) -> dt.datetime:
+    assert e.last_played_at is not None  # ruff: ignore[assert]
+    return e.last_played_at
+
+
+class _Show:
+    """One show's episodes, split into what's unfinished and the items of each side."""
+
+    def __init__(self, show: StackShow, episodes: list[StackEpisode]) -> None:
+        self.id = show.id
+        self.rank = show.rank
+        groups: dict[str, list[StackEpisode]] = defaultdict(list)
+        for e in episodes:
+            groups[e.group_key or f"single:{e.id}"].append(e)
+
+        self.unfinished = sorted(
+            (e for e in episodes if e.status is None and _started(e)), key=_recently_played, reverse=True
+        )
+        self.last_completed_at = max((e.completed_at for e in episodes if e.completed_at), default=None)
+        self.rest_of_group: dict[str, list[StackEpisode]] = {}
+        new: list[list[StackEpisode]] = []
+        old: list[list[StackEpisode]] = []
+        for members in groups.values():
+            sides = {side_of(e.pub_date, show.pivot_at, show.oldest_at) for e in members}
+            left = sorted(
+                (e for e in members if e.status is None), key=lambda e: (e.part_index or 0, _age_key(e))
+            )
+            self.rest_of_group |= {e.id: left for e in members}
+            waiting = [e for e in left if not _started(e)]
+            if waiting and "new" in sides:
+                new.append(waiting)
+            elif waiting and "old" in sides:
+                old.append(waiting)
+        self.new = sorted(new, key=lambda item: min(map(_age_key, item)))
+        self.old = sorted(old, key=lambda item: max(map(_age_key, item)), reverse=True)
+
+    def block(self, last_played: StackEpisode | None = None) -> Iterator[StackEpisode]:
+        """Everything that plays while I'm on this show."""
+        for e in ([last_played] if last_played else []) + self.unfinished:
+            if e.status is None:
+                yield e
+            yield from self.rest_of_group[e.id]
+        yield from itertools.chain.from_iterable(self.new)
+
+
+def build_stack(shows: Iterable[StackShow], episodes: Iterable[StackEpisode]) -> list[tuple[str, Section]]:
+    """Episode ids in listening order, each with the reason it's there."""
+    by_show: dict[str, list[StackEpisode]] = defaultdict(list)
+    for e in episodes:
+        by_show[e.show_id].append(e)
+    ranked = sorted((_Show(s, by_show[s.id]) for s in shows), key=lambda s: s.rank)
+
+    # Dismissing an episode also takes back having picked its show.
+    played = [e for s in ranked for e in by_show[s.id] if _started(e) and e.status != "dismissed"]
+    last_played = max(played, key=_recently_played, default=None)
+
+    def sections() -> Iterator[tuple[Section, Iterable[StackEpisode]]]:
+        others = [s for s in ranked if last_played is None or s.id != last_played.show_id]
+        for s in ranked:
+            if last_played is not None and s.id == last_played.show_id:
+                yield "current", s.block(last_played)
+        for s in others:
+            if s.unfinished:
+                yield "unfinished", s.block()
+        for s in others:
+            yield "new", itertools.chain.from_iterable(s.new)
+        never = dt.datetime.min.replace(tzinfo=dt.UTC)
+        turns = sorted(ranked, key=lambda s: (s.last_completed_at or never, s.rank))
+        for turn in itertools.zip_longest(*(s.old for s in turns), fillvalue=()):
+            yield "old", itertools.chain.from_iterable(turn)
+
+    stack: dict[str, Section] = {}
+    for section, items in sections():
+        for e in items:
+            stack.setdefault(e.id, section)
+    return list(stack.items())

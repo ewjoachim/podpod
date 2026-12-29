@@ -7,6 +7,13 @@ from podpod.migrate import alembic_config, upgrade
 NOW, THEN = "2026-12-29T12:00:00.000000+00:00", "2026-01-01T00:00:00.000000+00:00"
 
 
+def test_every_migration_can_be_undone(tmp_path: Path) -> None:
+    path = tmp_path / "test.db"
+    upgrade(path)
+    command.downgrade(alembic_config(path), "base")
+    upgrade(path)
+
+
 def test_pivot_migration_keeps_subscriptions(tmp_path: Path) -> None:
     path = tmp_path / "test.db"
     upgrade(path, "0002")

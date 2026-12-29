@@ -1,0 +1,167 @@
+"""The ordering rules of docs/DESIGN.md §4.3, starting with its examples."""
+
+import dataclasses
+import datetime as dt
+import random
+
+import pytest
+from podpod.stack import StackEpisode, StackShow, build_stack
+
+PIVOT = dt.datetime(2026, 6, 1, tzinfo=dt.UTC)
+NOON = dt.datetime(2026, 12, 1, 12, tzinfo=dt.UTC)
+
+
+class World:
+    """Tech, Story, Science, History, ranked in that order. T1 is new, t9 is old."""
+
+    def __init__(self, story: int = 8) -> None:
+        self.shows = {
+            "t": StackShow(id="t", rank="1", pivot_at=PIVOT),
+            "s": StackShow(id="s", rank="2"),
+            "c": StackShow(id="c", rank="3", pivot_at=PIVOT),
+            "h": StackShow(id="h", rank="4", pivot_at=PIVOT),
+        }
+        self.episodes: dict[str, StackEpisode] = {}
+        self.clock = NOON
+        self.add("T1", "T2", "C1", "C2", *(f"S{n}" for n in range(1, story + 1)))
+        self.add(*(f"{show}{n}" for show in "tch" for n in (7, 8, 9)))
+
+    def add(self, *names: str, **fields) -> None:
+        for name in names:
+            date = PIVOT + dt.timedelta(days=int(name[1:]) - (0 if name[0].isupper() else 100))
+            show = name[0].lower()
+            self.episodes[name] = StackEpisode(id=name, show_id=show, pub_date=date, **fields)
+
+    def update(self, name: str, **fields) -> None:
+        self.episodes[name] = dataclasses.replace(self.episodes[name], **fields)
+
+    def play(self, *names: str, seconds: float = 60) -> None:
+        for name in names:
+            self.clock += dt.timedelta(hours=1)
+            self.update(name, listened_s=seconds, last_played_at=self.clock)
+
+    def finish(self, *names: str) -> None:
+        for name in names:
+            self.play(name)
+            self.update(name, status="played", completed_at=self.clock)
+
+    def drain_new(self) -> None:
+        self.finish(*sorted(n for n in self.episodes if n[0].isupper()))
+
+    def stack(self) -> str:
+        return " ".join(name for name, _ in build_stack(self.shows.values(), self.episodes.values()))
+
+
+OLD = "t9 c9 h9 t8 c8 h8 t7 c7 h7"
+
+
+def test_nothing_played() -> None:
+    assert World().stack() == f"T1 T2 S1 S2 S3 S4 S5 S6 S7 S8 C1 C2 {OLD}"
+
+
+def test_new_episode_of_a_higher_ranked_show_waits() -> None:
+    w = World()
+    w.finish("T1", "T2", "S1", "S2", "S3", "S4", "S5")
+    w.add("T3")
+    assert w.stack().startswith("S6 S7 S8 T3 C1 C2 ")
+
+
+def test_picking_another_show_mid_episode() -> None:
+    w = World()
+    w.finish("T1", "T2", "S1", "S2", "S3", "S4", "S5")
+    w.add("T3")
+    w.play("S6", "C1")
+    assert w.stack().startswith("C1 C2 S6 S7 S8 T3 ")
+    w.finish("C1", "C2")
+    assert w.stack().startswith("S6 S7 S8 T3 ")
+
+
+def test_old_episodes_take_turns_and_new_ones_go_next() -> None:
+    w = World()
+    w.drain_new()
+    w.finish("h7", "c7", "t7")
+    w.play("t9")
+    assert w.stack() == "t9 h9 c9 t8 h8 c8"
+    w.add("C3")
+    assert w.stack() == "t9 C3 h9 c9 t8 h8 c8"
+    w.finish("t9", "C3")
+    assert w.stack() == "h9 t8 c9 h8 c8"
+
+
+def test_sampled_shows_come_by_rank_after_the_last_one() -> None:
+    w = World(story=2)
+    w.play("h9", "C1", "T1")
+    assert w.stack() == "T1 T2 C1 C2 h9 S1 S2 t9 c9 h8 t8 c8 h7 t7 c7"
+
+
+def test_dismissing_a_sample_goes_back_to_the_previous_show() -> None:
+    w = World(story=2)
+    w.finish("S1")
+    w.play("C1")
+    assert w.stack().startswith("C1 C2 T1 T2 S2 ")
+    w.update("C1", status="dismissed")
+    assert w.stack().startswith("S2 T1 T2 C2 ")
+
+
+def test_a_mistap_changes_nothing() -> None:
+    w = World()
+    before = w.stack()
+    w.play("C2", seconds=5)
+    assert w.stack() == before
+
+
+def test_age_limit_hides_old_episodes_but_not_unfinished_ones() -> None:
+    w = World(story=1)
+    w.shows["t"] = dataclasses.replace(w.shows["t"], oldest_at=PIVOT)
+    assert w.stack() == "T1 T2 S1 C1 C2 c9 h9 c8 h8 c7 h7"
+    w.play("t7")
+    assert w.stack().startswith("t7 T1 T2 S1 ")
+
+
+def test_group_plays_in_part_order_before_anything_else() -> None:
+    w = World(story=1)
+    for part, name in enumerate(["T5", "T3", "T7"], start=1):
+        w.add(name, group_key="series", part_index=part)
+    w.add("T4", "T6")
+    assert w.stack().startswith("T1 T2 T5 T3 T7 T4 T6 S1 ")
+    w.play("T1")
+    w.finish("T5")
+    assert w.stack().startswith("T3 T7 T1 T2 T4 T6 S1 ")
+
+
+def test_group_across_the_pivot_is_new() -> None:
+    w = World(story=1)
+    w.update("t9", group_key="g", part_index=1)
+    w.add("T3", group_key="g", part_index=2)
+    assert w.stack().startswith("t9 T3 T1 T2 S1 ")
+
+
+def test_old_group_is_one_turn_and_is_not_split_by_a_new_episode() -> None:
+    w = World()
+    w.drain_new()
+    w.update("t8", group_key="g", part_index=1)
+    w.update("t9", group_key="g", part_index=2)
+    assert w.stack() == "h9 c9 t8 t9 h8 c8 t7 h7 c7"
+    w.finish("t8")
+    w.add("C3")
+    assert w.stack().startswith("t9 C3 ")
+
+
+@pytest.mark.parametrize("seed", range(30))
+def test_the_list_is_what_really_plays(seed: int) -> None:
+    """Playing the first episode to its end leaves the rest of the list as announced.
+
+    Only for the new side: old-side turns are re-dealt after each episode.
+    """
+    rng = random.Random(seed)
+    w = World()
+    names = list(w.episodes)
+    w.play(*rng.sample(names, 3))
+    w.finish(*rng.sample(names, 3))
+    while True:
+        plan = build_stack(w.shows.values(), w.episodes.values())
+        if not plan or plan[0][1] == "old":
+            break
+        w.finish(plan[0][0])
+        after = [n for n, section in build_stack(w.shows.values(), w.episodes.values()) if section != "old"]
+        assert after == [n for n, section in plan[1:] if section != "old"]
