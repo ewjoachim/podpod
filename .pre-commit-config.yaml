@@ -1,4 +1,4 @@
-exclude: ^(spike/audio/|web/src/lib/api-types\.ts$|web/openapi\.json$)
+exclude: ^(web/src/lib/api-types\.ts$|web/openapi\.json$)
 
 repos:
   - repo: builtin
@@ -21,6 +21,14 @@ repos:
         name: ruff check
         entry: uv run ruff check --fix --force-exclude
         types: [python]
+        language: system
+
+      # Ruff also checks its own configuration (renamed rules, codes instead of names), but
+      # only when it's handed pyproject.toml.
+      - id: ruff check config
+        name: ruff check config
+        entry: uv run ruff check --fix --force-exclude
+        files: ^pyproject\.toml$
         language: system
 
       - id: ty

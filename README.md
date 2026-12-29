@@ -4,7 +4,6 @@ A personal podcast player for iPhone + Mac built around one deterministic listen
 
 - [Design doc](docs/DESIGN.md)
 - [Mockups](docs/mockups.html) (open in a browser)
-- [Platform spike](spike/README.md): web app playback test on iPhone / AirPods / car
 
 ## Layout
 

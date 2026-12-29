@@ -8,7 +8,6 @@ __pycache__
 node_modules
 web/dist
 data/
-spike/
 docs/
 .github
 compose.yml
