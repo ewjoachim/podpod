@@ -23,6 +23,14 @@ repos:
         types: [python]
         language: system
 
+      # Ruff also checks its own configuration (renamed rules, codes instead of names), but
+      # only when it's handed pyproject.toml.
+      - id: ruff check config
+        name: ruff check config
+        entry: uv run ruff check --fix --force-exclude
+        files: ^pyproject\.toml$
+        language: system
+
       - id: ty
         name: ty
         entry: uv run ty check
