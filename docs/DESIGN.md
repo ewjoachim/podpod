@@ -20,7 +20,7 @@ Specific failures this app fixes:
 | "Keeping up" and "exploring the back catalog" are treated the same | Each show has a **pivot date**: after it, episodes play in order and come first; before it, they're filler, newest first (§4.3) |
 | Multi-part releases (1/4, 2/4…) get lost or played out of order | **Groups**: auto-detected + manual, played contiguously and in order, never preempted (§4.4) |
 | One accidental second of playback marks things as started/played | **Thresholds**: "started" needs ≥30 s of real playback; "played" needs reaching the end (§4.2) |
-| Stopping midway = the app thinks I moved on | **Nothing is ever inferred as abandoned.** An unfinished episode stays at the top until I finish it or explicitly dismiss it |
+| Stopping midway = the app thinks I moved on | **Nothing is ever inferred as abandoned.** An unfinished episode keeps its place near the top until I finish it or explicitly dismiss it (§4.3) |
 
 ### Non-goals
 
@@ -43,16 +43,16 @@ Castro (inbox/queue triage), Overcast (priority podcasts + smart playlists) and 
   passes its filters, is audio, and is neither played nor dismissed.
 - **In progress**: eligible and has ≥ `started_threshold` (default 30 s) of *actual* playback.
 - **Item**: the unit the scheduler moves through — a single episode, or a whole group.
-- **Lock**: the scheduler's current commitment (a show's new side, or a group). Derived, never
-  stored (§4.3).
+- **Current show**: the show I last listened to for at least `started_threshold`. The stack stays
+  on it while it has new-side episodes. Derived, never stored (§4.3).
 
 ## 3. Product shape
 
 ```
 ┌──────────── Stack (home, the app) ────────────┐
 │ Now playing card                               │
-│ Unfinished  (in-progress, most recent first)   │
-│ Up next     (current show, then by rank)       │
+│ Up next     (current show, then unfinished     │
+│              ones, then by rank)               │
 │ Older       (shows take turns, newest first)   │
 └────────────────────────────────────────────────┘
    │ toolbar: [Subscriptions] [Settings]  ← everything else is peripheral
@@ -110,45 +110,49 @@ Each sub has three settings that matter here:
 - **Age limit** (`oldest_at`), none by default: old-side episodes published before it are left
   out. Setting it to the pivot means "no old episodes at all". It doesn't affect the new side.
 
-The two sides behave differently:
+What plays next, in order:
 
-- **New side**: always ahead of any old side. *Non-preemptible until drained*: once I've
-  completed a new-side episode of a show, I stay on that show until its new side is empty, even
-  if a higher-ranked show publishes. Then the highest-ranked show with new episodes is next.
-- **Old side**: only played **when every new side is empty**. *Preemptible at every episode
-  boundary*: an episode that arrives goes next, but never cuts off the one playing. Shows take
-  turns **round-robin**, one item each: the show I completed an episode of least recently goes
-  first, rank breaks ties.
-- **Groups** are non-preemptible on either side: once I complete part 1, I get part 2 next.
+1. **The current show**: its unfinished episodes, then its new side. I stay on it until that's
+   empty, even if a higher-ranked show publishes.
+2. **Shows with an unfinished episode**, by rank. Each one brings its unfinished episode, then
+   the rest of its new side: resuming a show means being back on it.
+3. **The new side of every other show**, by rank.
+4. **Old sides**, only when all of the above is empty. Shows take turns **round-robin**, one item
+   each: the show I completed an episode of least recently goes first, rank breaks ties. An
+   episode that arrives meanwhile goes next, but never cuts off the one playing.
 
-The asymmetry is deliberate. The new side is catching up, so staying on one show makes sense. A
-back catalog may never run out, so staying there would mean hearing one show for months.
+**Groups** stay together on either side: after part 1, part 2 is next, before anything else.
+
+**Picking an episode by hand is how I change shows.** After 30 s of listening its show is the
+current one. If I left another show in the middle of an episode, that episode waits in step 2.
+
+New and old sides differ on purpose. The new side is catching up, so staying on one show makes
+sense. A back catalog may never run out, so staying there would mean hearing one show for months.
 
 ```text
 build_stack(subs, episodes, states, groups):
-  E          = eligible episodes
-  unfinished = E where listened_s ≥ threshold, ORDER BY last_played_at DESC
-  new(s)     = (E ∩ s, on or after the pivot) − unfinished, groups folded, oldest first (§4.2)
-  old(s)     = (E ∩ s, before the pivot)      − unfinished, groups folded, newest first
+  E             = eligible episodes
+  unfinished(s) = E ∩ s where listened_s ≥ threshold, ORDER BY last_played_at DESC
+  new(s)        = (E ∩ s, on or after the pivot) − unfinished, groups folded, oldest first (§4.2)
+  old(s)        = (E ∩ s, before the pivot)      − unfinished, groups folded, newest first
 
-  c = most recent episode with status = played AND status_source = 'completed'
-  lock =
-    group(c)        if c ∈ group g and members of g remain
-    sub(c)          elif c is on the new side and new(sub(c)) ≠ ∅
-    none            otherwise
+  p       = most recently played episode with listened_s ≥ threshold, finished or not
+  current = sub(p)
+  block(s) = for each e in [p if in s] ++ unfinished(s):
+                 e if unfinished, then the remaining members of its group, in part order
+          ++ new(s)
 
   ranked = subs ORDER BY rank
   turns  = subs ORDER BY last_completed_at(s) ASC NULLS FIRST, rank
 
-  return unfinished
-       ++ remaining members of the locked group (if any)
-       ++ new(locked sub) (if any)
-       ++ concat(new(s) for s in ranked, s ≠ locked)
+  return block(current)
+       ++ concat(block(s) for s in ranked, s ≠ current, unfinished(s) ≠ ∅)
+       ++ concat(new(s)   for s in ranked, s ≠ current, unfinished(s) = ∅)
        ++ interleave(old(s) for s in turns)          -- S1[0], S2[0], S3[0], S1[1], …
      without repeating an item
 ```
 
-Everything here is derived from subscriptions and `episode_state`, so there's no "current mode"
+Everything here is derived from subscriptions and `episode_state`, so there's no "current show"
 or "whose turn" state to store or corrupt.
 
 Properties I want to hold (they become the unit tests):
@@ -156,9 +160,10 @@ Properties I want to hold (they become the unit tests):
 1. **Deterministic**: same data ⇒ same stack, on every device, every launch.
 2. **Only three things move the stack**: new episodes arriving, me playing/marking, me
    reordering/reconfiguring.
-3. **Unfinished episodes never leave the top** without an explicit action.
-4. Manually marking an episode played does not move the lock — only listening to the end does.
-5. **No old-side episode is ever ahead of a new-side one**, except unfinished episodes and the
+3. **What I just paused is first** when I come back, however long I was away.
+4. **Unfinished episodes are never lost**: they stay ahead of every show I'm not in the middle of.
+5. Only listening changes the current show; marking an episode played or dismissed doesn't.
+6. **No old-side episode is ever ahead of a new-side one**, except unfinished episodes and the
    rest of a group I'm in.
 
 What this gives:
@@ -171,14 +176,13 @@ What this gives:
 | A story from the start | pivot = the beginning |
 | "Catch me up" after falling behind | pivot = now; what I skipped joins the old side |
 
-**A long story keeps me on it.** With the pivot at the beginning, a 200-episode show holds the
-lock until it's drained. That's intended. Its rank decides when I reach it, and completing a
-new-side episode of another show, picked by hand, moves the lock to that show. See Q6 for the
-case where I leave in the middle of an episode.
+**A long story keeps me on it.** With the pivot at the beginning, a 200-episode show stays current
+until it's drained or I pick something else. Its rank decides when I first reach it. Once I leave
+it mid-episode, step 2 brings it back ahead of higher-ranked shows I haven't started; dismissing
+that episode drops the show back to its rank.
 
-**Manual play** (picking an episode from a sub's list) doesn't change the ranking; if I cut it,
-it joins Unfinished like anything else. Episodes hidden by the age limit or a filter can still
-be played this way.
+**Manual play** (picking an episode from a sub's list) doesn't change the ranking. Episodes hidden
+by the age limit or a filter can still be played this way.
 
 **Import** uses the default like any other subscription: back catalogs of 30 shows are harmless
 on the old side.
@@ -244,7 +248,7 @@ The prefetch window, walking the stack from the top:
 
 ```text
 budget = prefetch_minutes
-for item in stack:                       -- unfinished first, groups as their parts
+for item in stack:                       -- in stack order, groups as their parts
     cost = (duration − position − trims) / speed   -- listening time left, not file length
     ensure item is on the device
     budget -= cost
@@ -610,14 +614,5 @@ Unscheduled: podcast search (§4.8), transcript-based ad detection, silence trim
 
 Numbers are kept from earlier versions; missing ones are resolved.
 
-- **Q2 — manual play out of order** (e.g. ep 12 while 9–11 are unplayed): should completing it
-  lock onto that sub? Proposed: yes (it's a completion like any other), but 9–11 stay ahead of
-  13.
-- **Q3 — Unfinished ordering**: most-recently-played first (proposed: "resume what I just
-  paused") or by sub rank?
 - **Q5 — Group contiguity**: a series released over weeks with standalone episodes in between:
   play the series contiguously (proposed) or interleave by date?
-- **Q6 — leaving a show in the middle of an episode**: I'm halfway through an episode of a long
-  story and pick another show by hand. When that episode ends, "unfinished first" brings the
-  story's episode straight back, and completing it locks onto the story again. Keep that, or put
-  the show I switched to ahead of other shows' unfinished episodes?
