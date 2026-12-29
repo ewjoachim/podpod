@@ -237,10 +237,11 @@ so filters are debuggable and retroactive (they're evaluated, not baked into sto
   one right now", which leaves it in Unfinished. That's rare, and it's a decision to make on the
   phone, not on a steering wheel.
 - Media Session `seekbackward`/`seekforward`, **plus** `previoustrack`/`nexttrack` mapped to
-  the same skips. The spike (§6.1) showed the lock screen keeps the ±skip icons even with the
+  −15/+30 s, and `seekto` so the lock screen's progress bar can be dragged. The spike (§6.1) showed the lock screen keeps the ±skip icons even with the
   track handlers set, and without them AirPods' double/triple press does nothing.
-- **±10 s, because that's what iOS draws.** A page can't change the icons or the requested
-  interval; jumping 15/30 s under a "10" icon is possible but confusing.
+- **±10 s on the lock screen, because that's what iOS draws.** A page can't change the icons or
+  the requested interval; jumping 15/30 s under a "10" icon is possible but confusing. AirPods and
+  steering-wheel buttons have no icon, so they get −15/+30 s.
 
 Also:
 
@@ -290,6 +291,9 @@ when you then open it with no signal.
 Mechanism: foreground `fetch` into IndexedDB/OPFS, played from a `blob:` URL. That avoids
 answering Safari's byte-range requests from a service worker, a well-known gotcha. Offline
 playback must only walk downloaded items: one that isn't saved fails right away.
+
+Downloads come from the server's copy, not the podcast's host: most hosts send no CORS headers, so
+a page can play their audio but can't fetch the file to keep it.
 
 ### 4.8 Add podcasts
 
@@ -383,7 +387,8 @@ Also learned: an episode that isn't saved fails right away when offline (`MEDIA_
 so offline playback must only walk downloaded items. In a Safari tab `storage.persist()` was
 refused, while the home-screen app got it granted: the real app runs from the home screen.
 
-**For the player**, worked out while building it:
+**For the player**, handled in the spike's code, mostly as precautions rather than problems seen
+on the phone:
 
 - Changing `src` on the `<audio>` element fires a `pause` event. Tell it apart from a pause we
   didn't ask for (call, Siri, headphones), which is the only sign of an interruption.
@@ -397,13 +402,22 @@ refused, while the home-screen app got it granted: the real app runs from the ho
   bar is wrong.
 - Seeking needs a server that answers byte-range requests.
 - The home-screen app and Safari have separate storage, so downloads in one don't exist in the
-  other.
+  other. Safari also deletes a site's data after 7 days without a visit; home-screen apps are
+  exempt.
+- When testing locally, `python3 -m http.server` ignores range requests: seeking silently goes back
+  to 0:00.
 - Service worker: network first for the app shell, cache as the offline fallback, audio left out
   (§4.7).
 
-**Still untested**: the car (same commands as AirPods and the lock screen, so likely fine), long
-locked playback (40+ min) and resuming hours later. Safari's behaviour can change with iOS
-releases: re-run the key tests after each major update.
+**Still untested**, to check with the real player:
+
+- **The car.** Expected to behave like AirPods and the lock screen, but: it may show ⏮/⏭ instead of
+  ±skip (harmless, they're mapped), connecting may pause playback, and Siri can't target a web app.
+- **Resuming hours later.** iOS may have killed the page, so the car or AirPods may not restart it.
+  Tapping play on the phone first is acceptable.
+- **Long locked playback** (40+ min).
+
+Safari's behaviour can change with iOS releases: re-run the key tests after each major update.
 
 ### 6.2 Why not native
 
