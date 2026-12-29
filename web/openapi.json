@@ -93,10 +93,6 @@
       },
       "EpisodeOut": {
         "properties": {
-          "before_listen_from": {
-            "title": "Before Listen From",
-            "type": "boolean"
-          },
           "duration_s": {
             "anyOf": [
               {
@@ -169,6 +165,15 @@
             "title": "Pub Date",
             "type": "string"
           },
+          "side": {
+            "enum": [
+              "new",
+              "old",
+              "too_old"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -185,7 +190,7 @@
           "itunes_episode",
           "link",
           "gone_from_feed",
-          "before_listen_from"
+          "side"
         ],
         "title": "EpisodeOut",
         "type": "object"
@@ -688,20 +693,11 @@
       },
       "SubscriptionCreate": {
         "properties": {
-          "mode": {
-            "default": "follow",
-            "enum": [
-              "follow",
-              "browse"
-            ],
-            "title": "Mode",
-            "type": "string"
-          },
           "start": {
             "default": "now",
             "enum": [
               "now",
-              "all"
+              "beginning"
             ],
             "title": "Start",
             "type": "string"
@@ -732,7 +728,7 @@
             "title": "Id",
             "type": "string"
           },
-          "listen_from": {
+          "oldest_at": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -742,38 +738,27 @@
                 "type": "null"
               }
             ],
-            "title": "Listen From"
-          },
-          "mode": {
-            "enum": [
-              "follow",
-              "browse"
-            ],
-            "title": "Mode",
-            "type": "string"
+            "title": "Oldest At"
           },
           "paused": {
             "title": "Paused",
             "type": "boolean"
           },
-          "rank": {
-            "title": "Rank",
-            "type": "string"
-          },
-          "sort_order": {
+          "pivot_at": {
             "anyOf": [
               {
-                "enum": [
-                  "oldest_first",
-                  "newest_first"
-                ],
+                "format": "date-time",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Sort Order"
+            "title": "Pivot At"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "string"
           },
           "subscribed_at": {
             "format": "date-time",
@@ -784,10 +769,9 @@
         "required": [
           "id",
           "feed",
-          "mode",
           "rank",
-          "sort_order",
-          "listen_from",
+          "pivot_at",
+          "oldest_at",
           "paused",
           "subscribed_at",
           "episode_count"
@@ -796,13 +780,9 @@
         "type": "object"
       },
       "SubscriptionPatch": {
+        "description": "Only the fields that are sent change; for the dates, null is a value.",
         "properties": {
-          "clear_listen_from": {
-            "default": false,
-            "title": "Clear Listen From",
-            "type": "boolean"
-          },
-          "listen_from": {
+          "oldest_at": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -812,22 +792,7 @@
                 "type": "null"
               }
             ],
-            "title": "Listen From"
-          },
-          "mode": {
-            "anyOf": [
-              {
-                "enum": [
-                  "follow",
-                  "browse"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mode"
+            "title": "Oldest At"
           },
           "paused": {
             "anyOf": [
@@ -840,20 +805,17 @@
             ],
             "title": "Paused"
           },
-          "sort_order": {
+          "pivot_at": {
             "anyOf": [
               {
-                "enum": [
-                  "oldest_first",
-                  "newest_first"
-                ],
+                "format": "date-time",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Sort Order"
+            "title": "Pivot At"
           }
         },
         "title": "SubscriptionPatch",
@@ -1395,6 +1357,7 @@
     },
     "/api/subscriptions/{subscription_id}/episodes": {
       "get": {
+        "description": "In listening order: from the pivot on, oldest first; then before it, newest first.",
         "operationId": "list_episodes_api_subscriptions__subscription_id__episodes_get",
         "parameters": [
           {
@@ -1404,26 +1367,6 @@
             "schema": {
               "title": "Subscription Id",
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "order",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "oldest_first",
-                    "newest_first"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Order"
             }
           }
         ],

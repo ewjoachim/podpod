@@ -187,6 +187,21 @@ by the age limit or a filter can still be played this way.
 **Import** uses the default like any other subscription: back catalogs of 30 shows are harmless
 on the old side.
 
+#### Examples (to become tests)
+
+Tech (rank 1) has T1, T2 new; Story (2) has S1–S200 new, pivot at the beginning; Science (3) has
+C1, C2 new; History (4) has nothing new. Tech, Science and History also have old episodes: t9, t8…
+c9, c8… h9, h8… `½` = unfinished. Each case stands alone.
+
+| Situation | Stack |
+|---|---|
+| Nothing played | T1 T2 S1…S200 C1 C2, t9 c9 h9 t8 c8 h8… |
+| T1, T2, S1–S5 finished in that order, T3 arrives | S6…S200 T3 C1 C2, old… |
+| Same, then halfway through S6, I tap C1 | C1 C2 S6½ S7…S200 T3, old… |
+| Nothing new anywhere; History completed longest ago, then Science; t9 playing | t9½ h9 c9 t8 h8 c8… |
+| Same, C3 arrives | t9½ C3 h9 c9 t8…; once C3 is finished: h9 t8 c9… |
+| Sampled h9, C1, then T1, one minute each | T1½ T2 C1½ C2 h9½ S1…S200, old… |
+
 ### 4.4 Groups
 
 Auto-detection, run on the server after each feed refresh:
@@ -348,8 +363,8 @@ and serves that copy to every device: positions and markers stay valid.
 
 Decided 2026-12-29. The alternative was a native Swift app with iCloud sync and no server. One
 question separated them: **does a home-screen web app keep playing, skipping and auto-advancing
-on a locked iPhone?** A throwaway page,
-[podpod-spike](https://github.com/ewjoachim/podpod-spike), answered it.
+on a locked iPhone?** A throwaway page answered it. Its code is in this repository's history:
+`git show c88090b^:spike/app.js`.
 
 **Spike results** (2026-12-29, iPhone, Safari 27.2). Round 1 ran in a Safari tab, round 2 from
 the home-screen app:
@@ -367,6 +382,24 @@ the home-screen app:
 Also learned: an episode that isn't saved fails right away when offline (`MEDIA_ERR_SRC_NOT_SUPPORTED`),
 so offline playback must only walk downloaded items. In a Safari tab `storage.persist()` was
 refused, while the home-screen app got it granted: the real app runs from the home screen.
+
+**For the player**, worked out while building it:
+
+- Changing `src` on the `<audio>` element fires a `pause` event. Tell it apart from a pause we
+  didn't ask for (call, Siri, headphones), which is the only sign of an interruption.
+- iOS can resume by itself after an interruption, without our `play()`: apply the smart rewind on
+  `playing` too, not just on our own play button.
+- Set `currentTime` again on `loadedmetadata`: setting it right after `src` doesn't always stick.
+- `play()` can be refused (`NotAllowedError`): handle it and show a play button.
+- iOS can kill the page in the background: save the position every few seconds and on pause, not
+  on exit.
+- Call `setPositionState` after loading, seeking and speed changes, or the lock screen's progress
+  bar is wrong.
+- Seeking needs a server that answers byte-range requests.
+- The home-screen app and Safari have separate storage, so downloads in one don't exist in the
+  other.
+- Service worker: network first for the app shell, cache as the offline fallback, audio left out
+  (§4.7).
 
 **Still untested**: the car (same commands as AirPods and the lock screen, so likely fine), long
 locked playback (40+ min) and resuming hours later. Safari's behaviour can change with iOS
@@ -479,21 +512,7 @@ state** (what each user decided or did). Timestamps are ISO 8601 UTC text; ids a
 `identity`, `session`, `invite`, `feed`, `episode`, `subscription`. This section only covers what
 is still to build.
 
-### 7.1 Change to `subscription`
-
-The table still has the earlier follow/browse model. The pivot (§4.3) changes it:
-
-| Column | Change |
-|---|---|
-| `listen_from` | becomes `pivot_at`; NULL = the beginning |
-| `oldest_at` | new: age limit for the old side; NULL = none |
-| `rank` | unchanged, but used for every sub |
-| `mode`, `sort_order` | dropped |
-
-Existing rows: *follow* keeps its `listen_from` as the pivot, so its older episodes become
-available on the old side. *Browse* gets `pivot_at` = `subscribed_at`. No age limit for either.
-
-### 7.2 Shared catalog: audio
+### 7.1 Shared catalog: audio
 
 ```sql
 CREATE TABLE audio_file (                  -- the server's copy, shared by all users
@@ -509,7 +528,7 @@ CREATE TABLE audio_file (                  -- the server's copy, shared by all u
 
 `audio_file.status` doubles as the download queue, so there's no separate job table.
 
-### 7.3 Per-user state ("what I decided / did")
+### 7.2 Per-user state ("what I decided / did")
 
 ```sql
 -- One row per episode a user has *touched*. No row = untouched.
@@ -591,15 +610,14 @@ Design notes:
 ## 8. Status and roadmap
 
 **Built**: sign-in with Google, invite links, admin view; subscribe by feed URL, reorder, episode
-lists; import from Apple Podcasts and OPML; feed refresh. The app still uses follow/browse.
+lists; pivot date and age limit; import from Apple Podcasts and OPML; feed refresh.
 
 **Next**, in order:
 
-1. **Pivot date**: the schema change of §7.1 and the subscription screens.
-2. **Episode state and the stack engine**: `episode_state`, thresholds, undo, §4.3. A pure
+1. **Episode state and the stack engine**: `episode_state`, thresholds, undo, §4.3. A pure
    function, tests first. This is the product.
-3. **Playback and audio**: server-side copy, player, remote buttons, smart rewind, trims, offline.
-4. **Groups, filters, jingle matching.** Groups and jingles need real feeds and tuning.
+2. **Playback and audio**: server-side copy, player, remote buttons, smart rewind, trims, offline.
+3. **Groups, filters, jingle matching.** Groups and jingles need real feeds and tuning.
 
 Unscheduled: podcast search (§4.8), transcript-based ad detection, silence trimming.
 

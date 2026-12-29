@@ -170,7 +170,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Episodes */
+        /**
+         * List Episodes
+         * @description In listening order: from the pivot on, oldest first; then before it, newest first.
+         */
         get: operations["list_episodes_api_subscriptions__subscription_id__episodes_get"];
         put?: never;
         post?: never;
@@ -248,8 +251,6 @@ export interface components {
         };
         /** EpisodeOut */
         EpisodeOut: {
-            /** Before Listen From */
-            before_listen_from: boolean;
             /** Duration S */
             duration_s: number | null;
             /** Episode Type */
@@ -271,6 +272,11 @@ export interface components {
              * Format: date-time
              */
             pub_date: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "new" | "old" | "too_old";
             /** Title */
             title: string;
         };
@@ -421,17 +427,11 @@ export interface components {
         /** SubscriptionCreate */
         SubscriptionCreate: {
             /**
-             * Mode
-             * @default follow
-             * @enum {string}
-             */
-            mode?: "follow" | "browse";
-            /**
              * Start
              * @default now
              * @enum {string}
              */
-            start?: "now" | "all";
+            start?: "now" | "beginning";
             /** Url */
             url: string;
         };
@@ -442,40 +442,31 @@ export interface components {
             feed: components["schemas"]["FeedOut"];
             /** Id */
             id: string;
-            /** Listen From */
-            listen_from: string | null;
-            /**
-             * Mode
-             * @enum {string}
-             */
-            mode: "follow" | "browse";
+            /** Oldest At */
+            oldest_at: string | null;
             /** Paused */
             paused: boolean;
+            /** Pivot At */
+            pivot_at: string | null;
             /** Rank */
             rank: string;
-            /** Sort Order */
-            sort_order: ("oldest_first" | "newest_first") | null;
             /**
              * Subscribed At
              * Format: date-time
              */
             subscribed_at: string;
         };
-        /** SubscriptionPatch */
+        /**
+         * SubscriptionPatch
+         * @description Only the fields that are sent change; for the dates, null is a value.
+         */
         SubscriptionPatch: {
-            /**
-             * Clear Listen From
-             * @default false
-             */
-            clear_listen_from?: boolean;
-            /** Listen From */
-            listen_from?: string | null;
-            /** Mode */
-            mode?: ("follow" | "browse") | null;
+            /** Oldest At */
+            oldest_at?: string | null;
             /** Paused */
             paused?: boolean | null;
-            /** Sort Order */
-            sort_order?: ("oldest_first" | "newest_first") | null;
+            /** Pivot At */
+            pivot_at?: string | null;
         };
         /** UserPatch */
         UserPatch: {
@@ -844,9 +835,7 @@ export interface operations {
     };
     list_episodes_api_subscriptions__subscription_id__episodes_get: {
         parameters: {
-            query?: {
-                order?: ("oldest_first" | "newest_first") | null;
-            };
+            query?: never;
             header?: never;
             path: {
                 subscription_id: string;

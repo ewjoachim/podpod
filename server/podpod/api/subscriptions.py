@@ -1,10 +1,10 @@
-"""Subscriptions: add a feed, list, reorder, change mode, browse a feed's episodes."""
+"""Subscriptions: add a feed, list, reorder, change settings, list a feed's episodes."""
 
 import datetime as dt
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload
 
@@ -17,8 +17,8 @@ from podpod.ranking import key_between
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 
-Mode = Literal["follow", "browse"]
-SortOrder = Literal["oldest_first", "newest_first"]
+# "new": from the pivot on; "old": before it; "too_old": before the age limit (DESIGN.md §4.3).
+Side = Literal["new", "old", "too_old"]
 
 
 class FeedOut(BaseModel):
@@ -35,10 +35,9 @@ class FeedOut(BaseModel):
 class SubscriptionOut(BaseModel):
     id: str
     feed: FeedOut
-    mode: Mode
     rank: str
-    sort_order: SortOrder | None
-    listen_from: dt.datetime | None
+    pivot_at: dt.datetime | None
+    oldest_at: dt.datetime | None
     paused: bool
     subscribed_at: dt.datetime
     episode_count: int
@@ -46,17 +45,16 @@ class SubscriptionOut(BaseModel):
 
 class SubscriptionCreate(BaseModel):
     url: Annotated[str, Field(min_length=3, max_length=2000)]
-    mode: Mode = "follow"
-    # "now": only episodes published from now on; "all": the whole back catalog.
-    start: Literal["now", "all"] = "now"
+    # Where the pivot goes: at the time of subscribing, or before the first episode.
+    start: Literal["now", "beginning"] = "now"
 
 
 class SubscriptionPatch(BaseModel):
-    mode: Mode | None = None
+    """Only the fields that are sent change; for the dates, null is a value."""
+
     paused: bool | None = None
-    sort_order: SortOrder | None = None
-    listen_from: dt.datetime | None = None
-    clear_listen_from: bool = False
+    pivot_at: AwareDatetime | None = None
+    oldest_at: AwareDatetime | None = None
 
 
 class Move(BaseModel):
@@ -74,7 +72,7 @@ class EpisodeOut(BaseModel):
     itunes_episode: int | None
     link: str | None
     gone_from_feed: bool
-    before_listen_from: bool
+    side: Side
 
 
 async def _out(db: DB, subs: list[Subscription]) -> list[SubscriptionOut]:
@@ -88,10 +86,9 @@ async def _out(db: DB, subs: list[Subscription]) -> list[SubscriptionOut]:
         SubscriptionOut(
             id=s.id,
             feed=FeedOut.model_validate(s.feed, from_attributes=True),
-            mode=s.mode,  # ty: ignore[invalid-argument-type]
             rank=s.rank,
-            sort_order=s.sort_order,  # ty: ignore[invalid-argument-type]
-            listen_from=s.listen_from,
+            pivot_at=s.pivot_at,
+            oldest_at=s.oldest_at,
             paused=s.paused,
             subscribed_at=s.subscribed_at,
             episode_count=counts.get(s.feed_id, 0),
@@ -118,7 +115,7 @@ async def list_subscriptions(user: CurrentUser, db: DB) -> list[SubscriptionOut]
             select(Subscription)
             .options(joinedload(Subscription.feed))
             .where(Subscription.user_id == user.id)
-            .order_by(Subscription.mode.desc(), Subscription.rank)  # follow before browse
+            .order_by(Subscription.rank)
         )
     )
     return await _out(db, subs)
@@ -142,9 +139,8 @@ async def subscribe(body: SubscriptionCreate, user: CurrentUser, request: Reques
         sub = Subscription(
             user_id=user.id,
             feed_id=feed_id,
-            mode=body.mode,
             rank=key_between(last, None),
-            listen_from=utcnow() if body.start == "now" else None,
+            pivot_at=utcnow() if body.start == "now" else None,
         )
         db.add(sub)
         await db.flush()
@@ -156,16 +152,12 @@ async def update_subscription(
     subscription_id: str, patch: SubscriptionPatch, user: CurrentUser, db: DB
 ) -> SubscriptionOut:
     sub = await _get(db, user, subscription_id)
-    if patch.mode is not None:
-        sub.mode = patch.mode
     if patch.paused is not None:
         sub.paused = patch.paused
-    if "sort_order" in patch.model_fields_set:
-        sub.sort_order = patch.sort_order
-    if patch.clear_listen_from:
-        sub.listen_from = None
-    elif patch.listen_from is not None:
-        sub.listen_from = patch.listen_from
+    if "pivot_at" in patch.model_fields_set:
+        sub.pivot_at = patch.pivot_at
+    if "oldest_at" in patch.model_fields_set:
+        sub.oldest_at = patch.oldest_at
     await db.flush()
     return (await _out(db, [sub]))[0]
 
@@ -201,19 +193,28 @@ async def refresh_subscription(subscription_id: str, user: CurrentUser, request:
         return (await _out(db, [await _get(db, user, subscription_id)]))[0]
 
 
+def _side(sub: Subscription, episode: Episode) -> Side:
+    if sub.pivot_at is None or episode.pub_date >= sub.pivot_at:
+        return "new"
+    if sub.oldest_at is not None and episode.pub_date < sub.oldest_at:
+        return "too_old"
+    return "old"
+
+
 @router.get("/{subscription_id}/episodes")
-async def list_episodes(
-    subscription_id: str, user: CurrentUser, db: DB, order: SortOrder | None = None
-) -> list[EpisodeOut]:
+async def list_episodes(subscription_id: str, user: CurrentUser, db: DB) -> list[EpisodeOut]:
+    """In listening order: from the pivot on, oldest first; then before it, newest first."""
     sub = await _get(db, user, subscription_id)
-    order = order or sub.sort_order or ("oldest_first" if sub.mode == "follow" else "newest_first")  # ty: ignore[invalid-assignment]
     # The feed lists newest first, so a higher feed_index means older at equal dates.
-    keys = (
-        [Episode.pub_date, Episode.feed_index.desc()]
-        if order == "oldest_first"
-        else [Episode.pub_date.desc(), Episode.feed_index]
+    oldest_first = list(
+        await db.scalars(
+            select(Episode)
+            .where(Episode.feed_id == sub.feed_id)
+            .order_by(Episode.pub_date, Episode.itunes_episode, Episode.part_index, Episode.feed_index.desc())
+        )
     )
-    episodes = await db.scalars(select(Episode).where(Episode.feed_id == sub.feed_id).order_by(*keys))
+    new = [e for e in oldest_first if _side(sub, e) == "new"]
+    before = [e for e in reversed(oldest_first) if _side(sub, e) != "new"]
     return [
         EpisodeOut(
             id=e.id,
@@ -226,7 +227,7 @@ async def list_episodes(
             itunes_episode=e.itunes_episode,
             link=e.link,
             gone_from_feed=e.gone_from_feed_at is not None,
-            before_listen_from=sub.listen_from is not None and e.pub_date < sub.listen_from,
+            side=_side(sub, e),
         )
-        for e in episodes
+        for e in new + before
     ]
