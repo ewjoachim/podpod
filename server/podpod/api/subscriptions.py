@@ -75,6 +75,7 @@ class EpisodeOut(BaseModel):
     status: EpisodeStatus
     position_s: float
     listened_s: float
+    last_played_at: dt.datetime | None
 
 
 async def _out(db: DB, subs: list[Subscription]) -> list[SubscriptionOut]:
@@ -234,6 +235,7 @@ async def list_episodes(subscription_id: str, user: CurrentUser, db: DB) -> list
             status=episode_status(states.get(e.id)),
             position_s=states[e.id].position_s if e.id in states else 0,
             listened_s=states[e.id].listened_s if e.id in states else 0,
+            last_played_at=states[e.id].last_played_at if e.id in states else None,
         )
         for e in new + before
     ]

@@ -90,6 +90,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/episodes/{episode_id}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Audio
+         * @description The server's copy. If it isn't there yet, the answer waits for the download.
+         */
+        get: operations["get_audio_api_episodes__episode_id__audio_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/episodes/{episode_id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update State */
+        patch: operations["update_state_api_episodes__episode_id__state_patch"];
+        trace?: never;
+    };
     "/api/invites/{token}": {
         parameters: {
             query?: never;
@@ -119,6 +156,23 @@ export interface paths {
         };
         /** Me */
         get: operations["me_api_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Stack */
+        get: operations["get_stack_api_stack_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -265,8 +319,14 @@ export interface components {
             itunes_episode: number | null;
             /** Itunes Season */
             itunes_season: number | null;
+            /** Last Played At */
+            last_played_at: string | null;
             /** Link */
             link: string | null;
+            /** Listened S */
+            listened_s: number;
+            /** Position S */
+            position_s: number;
             /**
              * Pub Date
              * Format: date-time
@@ -277,6 +337,11 @@ export interface components {
              * @enum {string}
              */
             side: "new" | "old" | "too_old";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "completed" | "played" | "dismissed";
             /** Title */
             title: string;
         };
@@ -423,6 +488,73 @@ export interface components {
             label: string;
             /** Name */
             name: string;
+        };
+        /** StackItem */
+        StackItem: {
+            /** Artwork Url */
+            artwork_url: string | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** Episode Id */
+            episode_id: string;
+            /** Last Played At */
+            last_played_at: string | null;
+            /** Listened S */
+            listened_s: number;
+            /** Position S */
+            position_s: number;
+            /**
+             * Pub Date
+             * Format: date-time
+             */
+            pub_date: string;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "current" | "unfinished" | "new" | "old";
+            /** Show Title */
+            show_title: string | null;
+            /** Subscription Id */
+            subscription_id: string;
+            /** Title */
+            title: string;
+        };
+        /** StackOut */
+        StackOut: {
+            /** Items */
+            items: components["schemas"]["StackItem"][];
+            /** Total */
+            total: number;
+        };
+        /** StateOut */
+        StateOut: {
+            /** Listened S */
+            listened_s: number;
+            /** Position S */
+            position_s: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "completed" | "played" | "dismissed";
+        };
+        /**
+         * StatePatch
+         * @description Only the fields that are sent change. Safe to send twice, or late.
+         */
+        StatePatch: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Listened S */
+            listened_s?: number | null;
+            /** Position S */
+            position_s?: number | null;
+            /** Status */
+            status?: ("open" | "completed" | "played" | "dismissed") | null;
         };
         /** SubscriptionCreate */
         SubscriptionCreate: {
@@ -665,6 +797,70 @@ export interface operations {
             };
         };
     };
+    get_audio_api_episodes__episode_id__audio_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_state_api_episodes__episode_id__state_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     check_invite_api_invites__token__get: {
         parameters: {
             query?: never;
@@ -712,6 +908,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    get_stack_api_stack_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

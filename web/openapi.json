@@ -149,6 +149,18 @@
             ],
             "title": "Itunes Season"
           },
+          "last_played_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Played At"
+          },
           "link": {
             "anyOf": [
               {
@@ -159,6 +171,14 @@
               }
             ],
             "title": "Link"
+          },
+          "listened_s": {
+            "title": "Listened S",
+            "type": "number"
+          },
+          "position_s": {
+            "title": "Position S",
+            "type": "number"
           },
           "pub_date": {
             "format": "date-time",
@@ -172,6 +192,16 @@
               "too_old"
             ],
             "title": "Side",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "completed",
+              "played",
+              "dismissed"
+            ],
+            "title": "Status",
             "type": "string"
           },
           "title": {
@@ -190,7 +220,11 @@
           "itunes_episode",
           "link",
           "gone_from_feed",
-          "side"
+          "side",
+          "status",
+          "position_s",
+          "listened_s",
+          "last_played_at"
         ],
         "title": "EpisodeOut",
         "type": "object"
@@ -691,6 +725,211 @@
         "title": "ProviderOut",
         "type": "object"
       },
+      "StackItem": {
+        "properties": {
+          "artwork_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artwork Url"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "episode_id": {
+            "title": "Episode Id",
+            "type": "string"
+          },
+          "last_played_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Played At"
+          },
+          "listened_s": {
+            "title": "Listened S",
+            "type": "number"
+          },
+          "position_s": {
+            "title": "Position S",
+            "type": "number"
+          },
+          "pub_date": {
+            "format": "date-time",
+            "title": "Pub Date",
+            "type": "string"
+          },
+          "section": {
+            "enum": [
+              "current",
+              "unfinished",
+              "new",
+              "old"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "show_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Show Title"
+          },
+          "subscription_id": {
+            "title": "Subscription Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "episode_id",
+          "subscription_id",
+          "section",
+          "title",
+          "show_title",
+          "artwork_url",
+          "pub_date",
+          "duration_s",
+          "position_s",
+          "listened_s",
+          "last_played_at"
+        ],
+        "title": "StackItem",
+        "type": "object"
+      },
+      "StackOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StackItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "StackOut",
+        "type": "object"
+      },
+      "StateOut": {
+        "properties": {
+          "listened_s": {
+            "title": "Listened S",
+            "type": "number"
+          },
+          "position_s": {
+            "title": "Position S",
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "completed",
+              "played",
+              "dismissed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position_s",
+          "listened_s",
+          "status"
+        ],
+        "title": "StateOut",
+        "type": "object"
+      },
+      "StatePatch": {
+        "description": "Only the fields that are sent change. Safe to send twice, or late.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "listened_s": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listened S"
+          },
+          "position_s": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position S"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "completed",
+                  "played",
+                  "dismissed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "at"
+        ],
+        "title": "StatePatch",
+        "type": "object"
+      },
       "SubscriptionCreate": {
         "properties": {
           "start": {
@@ -1142,6 +1381,94 @@
         ]
       }
     },
+    "/api/episodes/{episode_id}/audio": {
+      "get": {
+        "description": "The server's copy. If it isn't there yet, the answer waits for the download.",
+        "operationId": "get_audio_api_episodes__episode_id__audio_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Audio",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
+    "/api/episodes/{episode_id}/state": {
+      "patch": {
+        "operationId": "update_state_api_episodes__episode_id__state_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episode_id",
+            "required": true,
+            "schema": {
+              "title": "Episode Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update State",
+        "tags": [
+          "episodes"
+        ]
+      }
+    },
     "/api/invites/{token}": {
       "get": {
         "description": "Public: lets the invite landing page say whether the link still works.",
@@ -1203,6 +1530,51 @@
         "summary": "Me",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/api/stack": {
+      "get": {
+        "operationId": "get_stack_api_stack_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StackOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Stack",
+        "tags": [
+          "episodes"
         ]
       }
     },

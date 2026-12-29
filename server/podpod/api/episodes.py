@@ -3,12 +3,14 @@
 import datetime as dt
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi.responses import FileResponse
 from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import and_, select
 
+from podpod.audio import AudioError, media_type
 from podpod.auth.sessions import CurrentUser
-from podpod.db import utcnow
+from podpod.db import session_scope, utcnow
 from podpod.deps import DB
 from podpod.models import Episode, EpisodeState, Feed, Subscription
 from podpod.stack import Section, StackEpisode, StackShow, build_stack
@@ -29,6 +31,7 @@ class StackItem(BaseModel):
     duration_s: int | None
     position_s: float
     listened_s: float
+    last_played_at: dt.datetime | None
 
 
 class StackOut(BaseModel):
@@ -129,6 +132,7 @@ async def get_stack(user: CurrentUser, db: DB, limit: Annotated[int, Query(ge=1,
             duration_s=episode.duration_s,
             position_s=state.position_s if state else 0,
             listened_s=state.listened_s if state else 0,
+            last_played_at=state.last_played_at if state else None,
         )
         for episode, show_title, artwork_url, subscription_id, state in rows
     }
@@ -173,3 +177,17 @@ async def update_state(episode_id: str, patch: StatePatch, user: CurrentUser, db
         state.status_at = at
     await db.flush()
     return StateOut(position_s=state.position_s, listened_s=state.listened_s, status=episode_status(state))
+
+
+@router.get("/episodes/{episode_id}/audio", response_class=FileResponse)
+async def get_audio(episode_id: str, user: CurrentUser, request: Request) -> FileResponse:
+    """The server's copy. If it isn't there yet, the answer waits for the download."""
+    async with session_scope(request.app.state.sessionmaker) as db:
+        episode = await require_episode(db, user.id, episode_id)
+    try:
+        path = await request.app.state.audio.ensure(episode_id)
+    except AudioError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    return FileResponse(
+        path, media_type=media_type(episode), headers={"Cache-Control": "private, max-age=3600"}
+    )

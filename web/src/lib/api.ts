@@ -23,6 +23,8 @@ export function errorMessage(error: unknown): string {
 
 export type Subscription = components['schemas']['SubscriptionOut'];
 export type SubscriptionPatch = components['schemas']['SubscriptionPatch'];
+export type StackItem = components['schemas']['StackItem'];
+export type StatePatch = components['schemas']['StatePatch'];
 export type Episode = components['schemas']['EpisodeOut'];
 
 export function duration(seconds: number | null | undefined): string {

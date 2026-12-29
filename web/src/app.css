@@ -67,3 +67,19 @@ img.art { width: 88px; height: 88px; border-radius: 12px; object-fit: cover; }
 ul.episodes li.dim { opacity: 0.5; }
 h1 + p { margin-top: -0.5rem; }
 img.logo { display: block; width: 96px; height: 96px; margin: 0 0 1.5rem; }
+ul.episodes li { align-items: center; }
+ul.episodes li.current { color: var(--accent); }
+button.round { width: 2.6rem; height: 2.6rem; padding: 0; border-radius: 50%; flex: none; }
+button.icon { padding: 0.35rem 0.6rem; }
+.ellipsis { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body:has(.player) main { padding-bottom: 9rem; }
+.player {
+  position: fixed; inset: auto 0 0; background: var(--bg); border-top: 1px solid var(--line);
+  padding: 0.6rem 1rem calc(0.4rem + env(safe-area-inset-bottom));
+}
+.player .row { flex-wrap: nowrap; max-width: 960px; margin: 0 auto; }
+.player img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; }
+.player button { padding: 0.5rem 0.7rem; }
+.player .primary { width: 3rem; }
+.times { font-variant-numeric: tabular-nums; }
+input[type='range'] { padding: 0; border: 0; background: none; accent-color: var(--accent); }

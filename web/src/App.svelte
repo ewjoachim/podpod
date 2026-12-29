@@ -1,6 +1,8 @@
 <script lang="ts">
   import { api, logout, type Me } from './lib/api';
   import Link from './lib/Link.svelte';
+  import PlayerBar from './lib/PlayerBar.svelte';
+  import { stop } from './lib/player.svelte';
   import { navigate, route } from './lib/router.svelte';
   import Admin from './pages/Admin.svelte';
   import Import from './pages/Import.svelte';
@@ -32,6 +34,7 @@
   });
 
   async function signOut(): Promise<void> {
+    stop();
     await logout();
     me = null;
     navigate('/login');
@@ -64,6 +67,7 @@
   {:else if subscriptionId}
     {#key subscriptionId}<SubscriptionDetail id={subscriptionId} />{/key}
   {:else}
-    <Stack {me} />
+    <Stack />
   {/if}
+  <PlayerBar />
 {/if}
