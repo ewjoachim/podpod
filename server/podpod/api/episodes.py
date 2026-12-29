@@ -32,6 +32,9 @@ class StackItem(BaseModel):
     position_s: float
     listened_s: float
     last_played_at: dt.datetime | None
+    trim_start_s: int
+    trim_end_s: int
+    speed: float | None
 
 
 class StackOut(BaseModel):
@@ -114,7 +117,7 @@ async def get_stack(user: CurrentUser, db: DB, limit: Annotated[int, Query(ge=1,
     stack = await user_stack(db, user.id)
     shown = dict(stack[:limit])
     rows = await db.execute(
-        select(Episode, Feed.title, Feed.artwork_url, Subscription.id, EpisodeState)
+        select(Episode, Feed.title, Feed.artwork_url, Subscription, EpisodeState)
         .join(Feed, Feed.id == Episode.feed_id)
         .join(Subscription, and_(Subscription.feed_id == Feed.id, Subscription.user_id == user.id))
         .outerjoin(EpisodeState, and_(EpisodeState.episode_id == Episode.id, EpisodeState.user_id == user.id))
@@ -123,7 +126,7 @@ async def get_stack(user: CurrentUser, db: DB, limit: Annotated[int, Query(ge=1,
     items = {
         episode.id: StackItem(
             episode_id=episode.id,
-            subscription_id=subscription_id,
+            subscription_id=sub.id,
             section=shown[episode.id],
             title=episode.title,
             show_title=show_title,
@@ -133,8 +136,11 @@ async def get_stack(user: CurrentUser, db: DB, limit: Annotated[int, Query(ge=1,
             position_s=state.position_s if state else 0,
             listened_s=state.listened_s if state else 0,
             last_played_at=state.last_played_at if state else None,
+            trim_start_s=sub.trim_start_s,
+            trim_end_s=sub.trim_end_s,
+            speed=sub.speed,
         )
-        for episode, show_title, artwork_url, subscription_id, state in rows
+        for episode, show_title, artwork_url, sub, state in rows
     }
     return StackOut(items=[items[i] for i in shown], total=len(stack))
 

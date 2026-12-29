@@ -1,4 +1,4 @@
-import type { Episode, StackItem } from './api';
+import type { Episode, StackItem, Subscription } from './api';
 import { downloads, syncDownloads } from './downloads.svelte';
 import { record } from './outbox';
 import { drop, loadStack, stack } from './stack.svelte';
@@ -30,12 +30,15 @@ let pausedAt: number | null = null;
 let savedAt = 0;
 let refreshedAt = 0;
 
-export const fromEpisode = (ep: Episode, show: { title: string | null; artwork_url: string | null }): Playable => ({
+export const fromEpisode = (ep: Episode, { feed, trim_start_s, trim_end_s, speed }: Subscription): Playable => ({
   ...ep,
+  trim_start_s,
+  trim_end_s,
+  speed,
   episode_id: ep.id,
   position_s: ep.status === 'completed' ? 0 : ep.position_s,
-  show_title: show.title,
-  artwork_url: show.artwork_url,
+  show_title: feed.title,
+  artwork_url: feed.artwork_url,
 });
 
 export function play(episode: Playable): void {
@@ -69,7 +72,7 @@ export function stop(): void {
 function load(episode: Playable): void {
   startAt = episode.position_s;
   if (episode.last_played_at) startAt -= rewind(Date.now() - Date.parse(episode.last_played_at));
-  startAt = Math.max(0, startAt);
+  startAt = Math.max(episode.trim_start_s, startAt);
   listened = episode.listened_s;
   pausedAt = null;
   savedAt = Date.now();
@@ -80,6 +83,7 @@ function load(episode: Playable): void {
     duration: episode.duration_s ?? 0,
     error: null,
   });
+  audio.defaultPlaybackRate = episode.speed ?? 1;
   audio.src = downloads.get(episode.episode_id) ?? `/api/episodes/${episode.episode_id}/audio`;
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
@@ -128,7 +132,8 @@ function save(): void {
   void record(player.episode.episode_id, { position_s: audio.currentTime, listened_s: listened });
 }
 
-const nearlyDone = (): boolean => startAt === null && audio.duration - audio.currentTime <= NEARLY_DONE_S;
+const nearlyDone = (): boolean =>
+  startAt === null && audio.duration - audio.currentTime <= NEARLY_DONE_S + (player.episode?.trim_end_s ?? 0);
 
 function leave(): void {
   if (!player.episode) return;
@@ -157,6 +162,10 @@ audio.addEventListener('timeupdate', () => {
   const delta = audio.currentTime - player.position;
   player.position = audio.currentTime;
   if (audio.paused || delta <= 0 || delta > 2) return; // a seek isn't listening
+  if (player.episode?.trim_end_s && audio.duration - audio.currentTime <= player.episode.trim_end_s) {
+    advance();
+    return;
+  }
   const wasStarted = listened >= STARTED_S;
   listened += delta;
   const now = Date.now();
@@ -185,12 +194,14 @@ audio.addEventListener('seeked', () => {
 
 audio.addEventListener('pause', () => {
   player.playing = false;
-  if (audio.ended || startAt !== null) return; // changing episode also fires this
+  if (audio.ended || startAt !== null || !player.episode) return; // changing episode also fires this
   pausedAt = Date.now();
   save();
 });
 
-audio.addEventListener('ended', () => {
+audio.addEventListener('ended', advance);
+
+function advance(): void {
   const done = player.episode;
   if (!done) return;
   // Start the next one before anything asynchronous, or iOS may refuse to while locked.
@@ -203,10 +214,11 @@ audio.addEventListener('ended', () => {
     load(next);
     resume();
   } else {
+    audio.pause();
     player.episode = null;
   }
   void refresh();
-});
+}
 
 audio.addEventListener('error', () => {
   if (!player.episode) return;

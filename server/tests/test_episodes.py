@@ -126,3 +126,32 @@ async def test_history_survives_unsubscribing(me: Listener) -> None:
 async def test_limit(me: Listener) -> None:
     out = (await me.client.get("/api/stack", params={"limit": 2})).json()
     assert len(out["items"]) == 2 and out["total"] == 6
+
+
+async def test_series_play_together(me: Listener, web: FakeWeb) -> None:
+    episodes = [("Rome 1/2", 1), ("Oslo", 2), ("Rome 2/2", 3)]
+    web.add(
+        "http://c.test/feed.xml",
+        rss(*(item(t, guid=t, date=day(n), url=f"http://cdn.test/c{n}.mp3") for t, n in reversed(episodes))),
+    )
+    await me.subscribe("c")
+    assert (await me.stack())[-3:] == ["Rome 1/2", "Rome 2/2", "Oslo"]
+
+
+async def test_search(me: Listener, web: FakeWeb, app: FastAPI) -> None:
+    class Directory:
+        async def get(self, url: str, params: dict[str, str]) -> httpx.Response:
+            self.params = params
+            results = [
+                {"collectionName": "Rome", "artistName": "Someone", "feedUrl": "http://rome.test/f"},
+                {"collectionName": "Apple only"},
+            ]
+            return httpx.Response(200, json={"results": results}, request=httpx.Request("GET", url))
+
+    real, app.state.http = app.state.http, Directory()
+    try:
+        response = await me.client.get("/api/search", params={"q": "ro me", "country": "FR"})
+        assert app.state.http.params["term"] == "ro me" and app.state.http.params["country"] == "FR"
+    finally:
+        app.state.http = real
+    assert [r["title"] for r in response.json()] == ["Rome"]

@@ -164,6 +164,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search
+         * @description Shows without a public feed (Apple-only ones) are left out: nothing can be done with them.
+         */
+        get: operations["search_api_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stack": {
         parameters: {
             query?: never;
@@ -489,6 +509,17 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** SearchResult */
+        SearchResult: {
+            /** Artwork Url */
+            artwork_url: string | null;
+            /** Author */
+            author: string | null;
+            /** Feed Url */
+            feed_url: string;
+            /** Title */
+            title: string;
+        };
         /** StackItem */
         StackItem: {
             /** Artwork Url */
@@ -515,10 +546,16 @@ export interface components {
             section: "current" | "unfinished" | "new" | "old";
             /** Show Title */
             show_title: string | null;
+            /** Speed */
+            speed: number | null;
             /** Subscription Id */
             subscription_id: string;
             /** Title */
             title: string;
+            /** Trim End S */
+            trim_end_s: number;
+            /** Trim Start S */
+            trim_start_s: number;
         };
         /** StackOut */
         StackOut: {
@@ -582,15 +619,21 @@ export interface components {
             pivot_at: string | null;
             /** Rank */
             rank: string;
+            /** Speed */
+            speed: number | null;
             /**
              * Subscribed At
              * Format: date-time
              */
             subscribed_at: string;
+            /** Trim End S */
+            trim_end_s: number;
+            /** Trim Start S */
+            trim_start_s: number;
         };
         /**
          * SubscriptionPatch
-         * @description Only the fields that are sent change; for the dates, null is a value.
+         * @description Only the fields that are sent change. Null is a value for the dates and the speed.
          */
         SubscriptionPatch: {
             /** Oldest At */
@@ -599,6 +642,12 @@ export interface components {
             paused?: boolean | null;
             /** Pivot At */
             pivot_at?: string | null;
+            /** Speed */
+            speed?: number | null;
+            /** Trim End S */
+            trim_end_s?: number | null;
+            /** Trim Start S */
+            trim_start_s?: number | null;
         };
         /** UserPatch */
         UserPatch: {
@@ -908,6 +957,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    search_api_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                country?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResult"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -12,7 +12,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from podpod import jobs
-from podpod.api import admin, episodes, me, subscriptions
+from podpod.api import admin, episodes, me, search, subscriptions
 from podpod.audio import AudioStore
 from podpod.auth import routes as auth_routes
 from podpod.db import make_engine, make_sessionmaker
@@ -93,6 +93,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(admin.router)
     app.include_router(subscriptions.router)
     app.include_router(episodes.router)
+    app.include_router(search.router)
 
     if settings.static_dir is not None:
         app.mount("/", SPAStaticFiles(directory=settings.static_dir, html=True), name="web")

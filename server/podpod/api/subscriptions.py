@@ -37,6 +37,9 @@ class SubscriptionOut(BaseModel):
     rank: str
     pivot_at: dt.datetime | None
     oldest_at: dt.datetime | None
+    trim_start_s: int
+    trim_end_s: int
+    speed: float | None
     paused: bool
     subscribed_at: dt.datetime
     episode_count: int
@@ -49,11 +52,14 @@ class SubscriptionCreate(BaseModel):
 
 
 class SubscriptionPatch(BaseModel):
-    """Only the fields that are sent change; for the dates, null is a value."""
+    """Only the fields that are sent change. Null is a value for the dates and the speed."""
 
     paused: bool | None = None
     pivot_at: AwareDatetime | None = None
     oldest_at: AwareDatetime | None = None
+    trim_start_s: Annotated[int | None, Field(ge=0, le=600)] = None
+    trim_end_s: Annotated[int | None, Field(ge=0, le=600)] = None
+    speed: Annotated[float | None, Field(ge=0.5, le=3)] = None
 
 
 class Move(BaseModel):
@@ -92,6 +98,9 @@ async def _out(db: DB, subs: list[Subscription]) -> list[SubscriptionOut]:
             rank=s.rank,
             pivot_at=s.pivot_at,
             oldest_at=s.oldest_at,
+            trim_start_s=s.trim_start_s,
+            trim_end_s=s.trim_end_s,
+            speed=s.speed,
             paused=s.paused,
             subscribed_at=s.subscribed_at,
             episode_count=counts.get(s.feed_id, 0),
@@ -161,6 +170,12 @@ async def update_subscription(
         sub.pivot_at = patch.pivot_at
     if "oldest_at" in patch.model_fields_set:
         sub.oldest_at = patch.oldest_at
+    if "speed" in patch.model_fields_set:
+        sub.speed = patch.speed
+    if patch.trim_start_s is not None:
+        sub.trim_start_s = patch.trim_start_s
+    if patch.trim_end_s is not None:
+        sub.trim_end_s = patch.trim_end_s
     await db.flush()
     return (await _out(db, [sub]))[0]
 

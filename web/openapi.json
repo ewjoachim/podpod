@@ -725,6 +725,48 @@
         "title": "ProviderOut",
         "type": "object"
       },
+      "SearchResult": {
+        "properties": {
+          "artwork_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artwork Url"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "feed_url": {
+            "title": "Feed Url",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "author",
+          "artwork_url",
+          "feed_url"
+        ],
+        "title": "SearchResult",
+        "type": "object"
+      },
       "StackItem": {
         "properties": {
           "artwork_url": {
@@ -799,6 +841,17 @@
             ],
             "title": "Show Title"
           },
+          "speed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed"
+          },
           "subscription_id": {
             "title": "Subscription Id",
             "type": "string"
@@ -806,6 +859,14 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "trim_end_s": {
+            "title": "Trim End S",
+            "type": "integer"
+          },
+          "trim_start_s": {
+            "title": "Trim Start S",
+            "type": "integer"
           }
         },
         "required": [
@@ -819,7 +880,10 @@
           "duration_s",
           "position_s",
           "listened_s",
-          "last_played_at"
+          "last_played_at",
+          "trim_start_s",
+          "trim_end_s",
+          "speed"
         ],
         "title": "StackItem",
         "type": "object"
@@ -999,10 +1063,29 @@
             "title": "Rank",
             "type": "string"
           },
+          "speed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed"
+          },
           "subscribed_at": {
             "format": "date-time",
             "title": "Subscribed At",
             "type": "string"
+          },
+          "trim_end_s": {
+            "title": "Trim End S",
+            "type": "integer"
+          },
+          "trim_start_s": {
+            "title": "Trim Start S",
+            "type": "integer"
           }
         },
         "required": [
@@ -1011,6 +1094,9 @@
           "rank",
           "pivot_at",
           "oldest_at",
+          "trim_start_s",
+          "trim_end_s",
+          "speed",
           "paused",
           "subscribed_at",
           "episode_count"
@@ -1019,7 +1105,7 @@
         "type": "object"
       },
       "SubscriptionPatch": {
-        "description": "Only the fields that are sent change; for the dates, null is a value.",
+        "description": "Only the fields that are sent change. Null is a value for the dates and the speed.",
         "properties": {
           "oldest_at": {
             "anyOf": [
@@ -1055,6 +1141,45 @@
               }
             ],
             "title": "Pivot At"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 0.5,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed"
+          },
+          "trim_end_s": {
+            "anyOf": [
+              {
+                "maximum": 600.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trim End S"
+          },
+          "trim_start_s": {
+            "anyOf": [
+              {
+                "maximum": 600.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trim Start S"
           }
         },
         "title": "SubscriptionPatch",
@@ -1530,6 +1655,66 @@
         "summary": "Me",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/api/search": {
+      "get": {
+        "description": "Shows without a public feed (Apple-only ones) are left out: nothing can be done with them.",
+        "operationId": "search_api_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "default": "US",
+              "pattern": "^[A-Z]{2}$",
+              "title": "Country",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SearchResult"
+                  },
+                  "title": "Response Search Api Search Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search",
+        "tags": [
+          "search"
         ]
       }
     },
