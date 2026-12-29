@@ -347,7 +347,7 @@ A CarPlay *app* isn't needed to answer it. The stack decides what's next and adv
 itself, so in the car you only need the Now Playing screen, ±skip and auto-advance. iOS gives
 those to any app that plays audio and reports what it's playing, web pages included.
 
-**M0 = the spike in [`spike/`](../spike/README.md)**: a throwaway page (3-episode queue,
+**M0 = the spike in [podpod-spike](https://github.com/ewjoachim/podpod-spike)**: a throwaway page (3-episode queue,
 lock-screen ±skip, auto-advance, offline copy, event log kept across reloads) run on the real
 iPhone, AirPods and car.
 
@@ -763,7 +763,7 @@ filters + playback + trims + streaming ≈ **9–13 sessions**. Everything liste
 ### Suggested milestones
 
 0. **M0 — platform spike** (≈1 session, mostly testing on the phone and in the car): run
-   [`spike/`](../spike/README.md) and decide A or B (§6.1). The estimates below are for A;
+   [podpod-spike](https://github.com/ewjoachim/podpod-spike) and decide A or B (§6.1). The estimates below are for A;
    §6.3 says what changes for B.
 1. **M1 — "I use it every day"** (iPhone only, streaming, no sync): everything in the MVP line.
    Design the synced/local split from day one even though sync isn't wired yet.

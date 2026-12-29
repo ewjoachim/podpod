@@ -1,4 +1,4 @@
-exclude: ^(spike/audio/|web/src/lib/api-types\.ts$|web/openapi\.json$)
+exclude: ^(web/src/lib/api-types\.ts$|web/openapi\.json$)
 
 repos:
   - repo: builtin
