@@ -62,6 +62,7 @@
       <label><input type="radio" value="all" bind:group={form.start} /> Whole back catalog</label>
     </div>
   </form>
+  <p class="small"><Link href="/import">Import from Apple Podcasts or another app</Link></p>
   {#if error}<p class="notice error">{error}</p>{/if}
 
   <h2>Follow</h2>

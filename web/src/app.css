@@ -32,6 +32,7 @@ button, .button { cursor: pointer; text-decoration: none; display: inline-block;
 .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 button.link { background: none; border: none; color: var(--accent); padding: 0; }
 input[type='number'] { width: 4.5rem; }
+input[type='file'] { max-width: 100%; }
 .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .row input:not([type]) { flex: 1; min-width: 12rem; }
 .stack-v { display: flex; flex-direction: column; gap: 0.75rem; }
@@ -51,6 +52,8 @@ td.actions button { padding: 0.3rem 0.6rem; font-size: 0.85rem; }
 .small { font-size: 0.85rem; }
 .nowrap { white-space: nowrap; }
 .grow { flex: 1; min-width: 0; }
+code { font-size: 0.9em; }
+.break { overflow-wrap: anywhere; }
 .error { color: var(--danger); }
 select { font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); padding: 0.2rem 0.4rem; margin-left: 0.5rem; }
 ul.subs, ul.episodes { list-style: none; margin: 0; padding: 0; }

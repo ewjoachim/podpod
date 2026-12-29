@@ -3,6 +3,7 @@
   import Link from './lib/Link.svelte';
   import { navigate, route } from './lib/router.svelte';
   import Admin from './pages/Admin.svelte';
+  import Import from './pages/Import.svelte';
   import Invite from './pages/Invite.svelte';
   import Login from './pages/Login.svelte';
   import Stack from './pages/Stack.svelte';
@@ -11,9 +12,19 @@
 
   let me: Me | null | undefined = $state(); // undefined = still loading
 
+  // Signing in comes back to "/" without the fragment that holds the list to import.
+  const PENDING_IMPORT = 'pending-import';
+
   async function loadMe(): Promise<void> {
     const { data } = await api.GET('/api/me');
     me = data ?? null;
+    if (!me) {
+      if (route.path === '/import' && route.hash) sessionStorage.setItem(PENDING_IMPORT, route.hash);
+      return;
+    }
+    const pending = sessionStorage.getItem(PENDING_IMPORT);
+    sessionStorage.removeItem(PENDING_IMPORT);
+    if (pending && route.path === '/') navigate(`/import${pending}`);
   }
 
   $effect(() => {
@@ -48,6 +59,8 @@
     <Admin {me} />
   {:else if route.path === '/subscriptions'}
     <Subscriptions />
+  {:else if route.path === '/import'}
+    {#key route.hash}<Import />{/key}
   {:else if subscriptionId}
     {#key subscriptionId}<SubscriptionDetail id={subscriptionId} />{/key}
   {:else}

@@ -274,11 +274,12 @@ OPML export). The shortcut runs *Get Podcasts from Library*, then *Get Details o
 Feed URL* for each show, and hands the list to podpod:
 
 - Web: open `https://<podpod>/import#feeds=<url-encoded list>` (a fragment, so the list never
-  reaches server logs), or share an OPML/text file to the app.
+  reaches server logs). One show per line, `<feed URL> <title>`; Apple-only shows have no URL.
+  The same page takes an OPML file.
 - Native: a URL scheme, or better, an App Intent "Import feeds into podpod" that the shortcut
   calls directly.
 
-Import screen: show each feed with its title and episode count. Shows with no feed URL are
+Import screen: list each show by title, with its episode count once imported. Shows with no feed URL are
 listed as "Apple-only, can't import". Defaults for everything imported: **follow**, start
 point **from now on** (so 30 shows don't dump their back catalogs into the stack), ranked in
 import order, ready to re-rank. Distribute the shortcut as an iCloud link from the app's
