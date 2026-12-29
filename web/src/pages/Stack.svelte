@@ -2,7 +2,8 @@
   import EpisodeRow from '../lib/EpisodeRow.svelte';
   import Link from '../lib/Link.svelte';
   import { lastMark, mark } from '../lib/marks.svelte';
-  import { loadStack, stack } from '../lib/stack.svelte';
+  import { refresh } from '../lib/player.svelte';
+  import { stack } from '../lib/stack.svelte';
 
   const TITLES = { current: 'Now', unfinished: 'Unfinished', new: 'Next', old: 'Older' };
 
@@ -13,8 +14,8 @@
   );
 
   $effect(() => {
-    void loadStack();
-    const onvisible = () => document.visibilityState === 'visible' && void loadStack();
+    void refresh();
+    const onvisible = () => document.visibilityState === 'visible' && void refresh();
     document.addEventListener('visibilitychange', onvisible);
     return () => document.removeEventListener('visibilitychange', onvisible);
   });

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { duration } from './api';
+  import { downloads } from './downloads.svelte';
   import { mark } from './marks.svelte';
   import { play, player, toggle, type Playable } from './player.svelte';
 
@@ -15,6 +16,7 @@
       new Date(episode.pub_date).toLocaleDateString(),
       left ? `${duration(left)} left` : duration(episode.duration_s),
       note,
+      downloads.has(episode.episode_id) && 'on this device',
     ]
       .filter(Boolean)
       .join(' · '),

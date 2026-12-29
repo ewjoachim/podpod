@@ -1,6 +1,7 @@
 import type { Episode, StackItem } from './api';
+import { downloads, syncDownloads } from './downloads.svelte';
 import { record } from './outbox';
-import { loadStack, stack } from './stack.svelte';
+import { drop, loadStack, stack } from './stack.svelte';
 
 export type Playable = Omit<StackItem, 'section' | 'subscription_id'>;
 
@@ -79,7 +80,7 @@ function load(episode: Playable): void {
     duration: episode.duration_s ?? 0,
     error: null,
   });
-  audio.src = `/api/episodes/${episode.episode_id}/audio`;
+  audio.src = downloads.get(episode.episode_id) ?? `/api/episodes/${episode.episode_id}/audio`;
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: episode.title,
@@ -113,6 +114,12 @@ function rewind(pausedMs: number): number {
 function rewindAfterPause(): void {
   if (pausedAt !== null && startAt === null) skip(-rewind(Date.now() - pausedAt));
   pausedAt = null;
+}
+
+/** Reloads the stack, then downloads what comes next. */
+export async function refresh(): Promise<void> {
+  await loadStack();
+  await syncDownloads(stack.items, player.episode?.episode_id);
 }
 
 function save(): void {
@@ -157,7 +164,7 @@ audio.addEventListener('timeupdate', () => {
   if (justStarted || now - savedAt > SAVE_EVERY_MS) save();
   if (justStarted || now - refreshedAt > REFRESH_EVERY_MS) {
     refreshedAt = now;
-    void loadStack();
+    void refresh();
   }
 });
 
@@ -187,7 +194,10 @@ audio.addEventListener('ended', () => {
   const done = player.episode;
   if (!done) return;
   // Start the next one before anything asynchronous, or iOS may refuse to while locked.
-  const next = stack.items.find((i) => i.episode_id !== done.episode_id);
+  const next = stack.items.find(
+    (i) => i.episode_id !== done.episode_id && (navigator.onLine || downloads.has(i.episode_id)),
+  );
+  drop(done.episode_id);
   void record(done.episode_id, { status: 'completed', listened_s: listened });
   if (next) {
     load(next);
@@ -195,13 +205,15 @@ audio.addEventListener('ended', () => {
   } else {
     player.episode = null;
   }
-  void loadStack();
+  void refresh();
 });
 
 audio.addEventListener('error', () => {
   if (!player.episode) return;
   player.playing = player.loading = false;
-  player.error = navigator.onLine ? "This episode's audio couldn't be loaded." : "You're offline.";
+  player.error = navigator.onLine
+    ? "This episode's audio couldn't be loaded."
+    : "You're offline, and this episode isn't on this device.";
 });
 
 addEventListener('pagehide', () => {
