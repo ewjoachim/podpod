@@ -1,0 +1,12 @@
+# Local run of the production image: `docker compose up --build`, then
+# `docker compose exec podpod podpod create-invite --admin` for the first account.
+services:
+  podpod:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["./data:/data"]
+    environment:
+      PODPOD_SECRET_KEY: dev-only-not-secret
+      PODPOD_PUBLIC_URL: http://localhost:8000
+      # PODPOD_OIDC_PROVIDERS: '[{"name":"google","label":"Google","issuer":"https://accounts.google.com","client_id":"..."}]'
+      # PODPOD_OIDC_GOOGLE_CLIENT_SECRET: ...

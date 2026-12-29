@@ -1,0 +1,29 @@
+name: autofix.ci
+on: [pull_request]
+
+permissions: {}
+
+jobs:
+  lint:
+    name: Autofix
+    runs-on: ubuntu-latest
+    # Needed to check out the code; autofix-ci pushes fixes through its own app, not this token.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up UV
+        id: setup-uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Run prek
+        run: uv run prek run --show-diff-on-failure --color=always --all-files
+
+      - name: Commits back to branch if necessary
+        uses: autofix-ci/action@c5b2d67aa2274e7b5a18224e8171550871fc7e4a # v1.3.4
+        if: failure()

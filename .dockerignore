@@ -1,0 +1,15 @@
+.git
+.venv
+.ruff_cache
+.ty_cache
+.pytest_cache
+__pycache__
+*.pyc
+node_modules
+web/dist
+data/
+spike/
+docs/
+.github
+compose.yml
+.pre-commit-config.yaml

@@ -1,0 +1,13 @@
+__pycache__
+*.pyc
+.venv
+.ruff_cache
+.ty_cache
+.pytest_cache
+node_modules
+
+# Runtime data
+/data/
+
+# Built frontend (produced in the image)
+/web/dist/

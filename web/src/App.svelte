@@ -1,0 +1,56 @@
+<script lang="ts">
+  import { api, logout, type Me } from './lib/api';
+  import Link from './lib/Link.svelte';
+  import { navigate, route } from './lib/router.svelte';
+  import Admin from './pages/Admin.svelte';
+  import Invite from './pages/Invite.svelte';
+  import Login from './pages/Login.svelte';
+  import Stack from './pages/Stack.svelte';
+  import SubscriptionDetail from './pages/SubscriptionDetail.svelte';
+  import Subscriptions from './pages/Subscriptions.svelte';
+
+  let me: Me | null | undefined = $state(); // undefined = still loading
+
+  async function loadMe(): Promise<void> {
+    const { data } = await api.GET('/api/me');
+    me = data ?? null;
+  }
+
+  $effect(() => {
+    loadMe();
+  });
+
+  async function signOut(): Promise<void> {
+    await logout();
+    me = null;
+    navigate('/login');
+  }
+
+  let inviteToken = $derived(route.path.match(/^\/invite\/([^/]+)$/)?.[1]);
+  let subscriptionId = $derived(route.path.match(/^\/subscriptions\/([^/]+)$/)?.[1]);
+</script>
+
+{#if inviteToken}
+  <Invite token={decodeURIComponent(inviteToken)} />
+{:else if me === undefined}
+  <!-- loading -->
+{:else if me === null || route.path === '/login'}
+  <Login />
+{:else}
+  <nav>
+    <Link href="/">Up next</Link>
+    <Link href="/subscriptions">Subscriptions</Link>
+    {#if me.is_admin}<Link href="/admin">Admin</Link>{/if}
+    <span class="spacer"></span>
+    <button class="link" onclick={signOut}>Sign out</button>
+  </nav>
+  {#if route.path === '/admin' && me.is_admin}
+    <Admin {me} />
+  {:else if route.path === '/subscriptions'}
+    <Subscriptions />
+  {:else if subscriptionId}
+    {#key subscriptionId}<SubscriptionDetail id={subscriptionId} />{/key}
+  {:else}
+    <Stack {me} />
+  {/if}
+{/if}

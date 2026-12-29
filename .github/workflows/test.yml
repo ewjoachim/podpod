@@ -1,0 +1,52 @@
+name: Test
+
+# Server tests and the web app's type check. Lint/format run in autofix.yml.
+on:
+  pull_request:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up UV
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Run tests
+        run: uv run pytest
+
+  web:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up UV
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      - run: npm ci
+
+      # The committed API types must match the server: regenerate and fail on any diff.
+      - name: Check generated API types
+        run: npm run api && git diff --exit-code -- openapi.json src/lib/api-types.ts
+
+      - run: npm run check
+      - run: npm run build
