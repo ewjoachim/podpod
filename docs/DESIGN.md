@@ -429,7 +429,7 @@ Self-hosted as a single container. *Planned* marks what isn't built yet.
 | Audio (*planned*) | Download once, serve the original file; numpy for jingle matching | Re-encoding with ffmpeg (mono ~64 kbps) is optional, later: smaller files, reliable seeking in VBR MP3s |
 | Login | **OIDC** (authorization code + PKCE) via Authlib; Google first | Providers are configuration; identities are (issuer, `sub`) |
 | Frontend | **TypeScript + Vite + Svelte 5** (no SvelteKit). *Planned*: service worker, IndexedDB | Home-screen app; same origin as the API; offline later |
-| Static + audio serving | `StaticFiles` (hashed assets, long cache). *Planned*: `FileResponse` for audio (range requests) behind the session check | No nginx coupling beyond the usual reverse proxy; `X-Accel-Redirect` is a later optimisation |
+| Static + audio serving | `StaticFiles` (hashed assets, long cache). *Planned*: `FileResponse` for audio (range requests) behind the session check | One process serves everything |
 | Tooling | uv, ruff, ty, prek, pytest, Renovate, digest-pinned images, SHA-pinned Actions | |
 
 **Async SQLAlchemy rules:** every relationship is `lazy="raise"` (a forgotten eager load fails
@@ -451,7 +451,7 @@ connect. The stack engine stays a pure, synchronous function.
   creation**; the admin list shows every invite's status (pending / used by whom / expired /
   revoked) but can't re-display a link. Lost link → revoke and create a new one.
 - **Bootstrap:** with no users, the first admin is created through a CLI command run in the
-  container (`podman exec podpod podpod create-invite --admin`), which prints an admin invite
+  container (`podpod create-invite --admin`), which prints an admin invite
   link. No bootstrap email in configuration.
 - **Admin view + API** (admins only): list users (identities, admin flag, created, last seen,
   invited by, active sessions), disable/enable a user (disabling also ends their sessions), grant
@@ -491,8 +491,7 @@ release). It runs as a non-root user with only `/data` writable, migrates on sta
 exposes `/healthz` so the host can roll back a bad image. TLS and the public hostname are the
 reverse proxy's job. Secrets (session key, OIDC client secrets) come in as environment
 variables. Back up `/data/podpod.db` (SQLite online backup); **`/data/audio` doesn't need
-backing up**: it can always be downloaded again. The actual deployment configuration lives
-outside this repository.
+backing up**: it can always be downloaded again.
 
 #### Client (*planned*)
 
