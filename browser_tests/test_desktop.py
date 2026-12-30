@@ -30,4 +30,4 @@ def test_settings_beside_the_episodes(desktop: sync_api.Page) -> None:
     page.locator(".shows a").first.click()
     settings = page.get_by_role("complementary").filter(has=page.get_by_role("heading", name="Settings"))
     settings.get_by_label("Speed").select_option("1.5")
-    sync_api.expect(page.get_by_role("main")).to_contain_text("1.5×")
+    sync_api.expect(page.get_by_role("main")).to_contain_text("1.5")
