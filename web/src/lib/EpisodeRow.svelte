@@ -10,6 +10,9 @@
     actions: Action[];
     /** Buttons that show under the mouse, instead of a menu. */
     inline?: boolean;
+    /** Tapping the episode does this, instead of opening the menu. */
+    onpick?: () => unknown;
+    picked?: boolean;
     hue: string;
     time?: string;
     note?: string;
@@ -18,12 +21,12 @@
     first?: boolean;
     last?: boolean;
   };
-  let { episode, actions, inline, hue, time, note, dashed, dim, first, last }: Props = $props();
+  let { episode, actions, inline, onpick, picked, hue, time, note, dashed, dim, first, last }: Props = $props();
 
   let current = $derived(player.episode?.episode_id === episode.episode_id);
 </script>
 
-<li class={[hue, { dashed, dim, current, first, last }]}>
+<li class={[hue, { dashed, dim, current, first, last, picked }]}>
   {#if time !== undefined}<span class="time">{time}</span>{/if}
   <span class="rail"></span>
   {#if inline}
@@ -34,6 +37,8 @@
       </span>
       <span class="length muted small">{duration(episode.duration_s)}</span>
     </div>
+  {:else if onpick}
+    <button class="episode" onclick={onpick}>{@render about()}</button>
   {:else}
     <MenuButton class="episode" {actions}>
       {@render about()}

@@ -49,6 +49,7 @@ svg { display: block; flex: none; }
 .row { display: flex; gap: 12px; align-items: center; }
 .stack-v { display: flex; flex-direction: column; gap: 0.75rem; }
 .card { background: var(--card); border-radius: 20px; padding: 16px; }
+.sticky { position: sticky; top: calc(8px + env(safe-area-inset-top)); z-index: 1; }
 .notice { background: var(--card); border-radius: 14px; padding: 0.75rem 1rem; margin: 0.75rem 0; }
 .artwork { border-radius: 18%; object-fit: cover; flex: none; background: var(--track); }
 .show-name { color: var(--show); }
@@ -130,6 +131,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .line .current .rail::after { background: var(--accent); border-color: var(--accent); }
 .line .current .episode { font-weight: 600; }
 .line .dim { opacity: 0.55; }
+.line .picked { background: var(--marker); border-radius: 10px; }
 .episode {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0; background: none;
   border-radius: 8px; font-weight: 500; text-align: left;
