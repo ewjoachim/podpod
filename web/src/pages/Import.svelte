@@ -46,7 +46,7 @@
         item.error = e && errorMessage(e);
         item.status = data ? 'imported' : response.status === 409 ? 'known' : 'failed';
       } catch {
-        item.error = "Couldn't reach the server.";
+        item.error = "No connection.";
         item.status = 'failed';
       }
     }
@@ -55,18 +55,15 @@
 </script>
 
 <main>
-  <PageTitle title="Import podcasts" back="/subscriptions" />
+  <PageTitle title="Import" back="/subscriptions" />
 
   {#if error}<p class="notice error">{error}</p>{/if}
 
   {#if importable.length}
-    <p class="muted">
-      Added in this order after your current podcasts. New episodes come first, older ones when there's nothing new.
-    </p>
     <div class="row">
       {#if running}
         <button class="primary" disabled>Importing… {finished}/{importable.length}</button>
-        <span class="muted small">Keep this page open.</span>
+        <span class="muted small">Please keep this page open.</span>
       {:else if todo.length}
         <button class="primary" onclick={run}>
           {finished ? `Retry ${todo.length} failed` : `Import ${todo.length}`}
@@ -78,7 +75,9 @@
       {#each importable as item (item.url)}
         <li>
           <span class="grow break">
-            {item.sub?.feed.title ?? item.title ?? item.url}
+            {#if item.sub}
+              <Link href="/subscriptions/{item.sub.id}">{item.sub.feed.title ?? item.url}</Link>
+            {:else}{item.title ?? item.url}{/if}
             {#if item.status === 'failed'}<br /><span class="error small">{item.error}</span>{/if}
           </span>
           <span class="muted small nowrap">
@@ -95,7 +94,7 @@
 
   {#if appleOnly.length}
     <h2>Can't import</h2>
-    <p class="muted small">These have no public feed: they're only available in Apple Podcasts.</p>
+    <p class="muted small">Apple Podcasts didn’t include a feed URL for these podcasts. You’ll need to find a feed URL to import them.</p>
     <ul class="shows">
       {#each appleOnly as item (item.title)}<li>{item.title}</li>{/each}
     </ul>
@@ -106,12 +105,12 @@
     <ol class="steps">
       <li>
         <strong>Install the shortcut</strong>
-        <p class="muted small">Only once, on your iPhone. Keep its name as it is.</p>
+        <p class="muted small">Install the shortcut once on your iPhone, and don’t rename it.</p>
         <a class="button wide" href={SHORTCUT} target="_blank" rel="noreferrer">Install</a>
       </li>
       <li>
-        <strong>Get your podcasts</strong>
-        <p class="muted small">You’ll see the list here before anything is added.</p>
+        <strong>Run it</strong>
+        <p class="muted small">You’ll get to validate the list before it’s processed.</p>
         <a class="button primary wide" href={runShortcut}>Get my podcasts</a>
       </li>
     </ol>

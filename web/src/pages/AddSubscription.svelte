@@ -60,13 +60,13 @@
       </div>
       <label>
         <input type="radio" value="now" bind:group={start} />
-        <span><strong>From today</strong><br /><span class="muted small">New episodes first, older ones as filler</span></span>
+        <span><strong>From today</strong><br /><span class="muted small">New episodes in order, then older episodes when there’s nothing new</span></span>
       </label>
       <label>
         <input type="radio" value="beginning" bind:group={start} />
         <span><strong>From the beginning</strong><br /><span class="muted small">Every episode in order</span></span>
       </label>
-      <button class="primary wide" disabled={busy}>{busy ? 'One moment…' : 'Add'}</button>
+      <button class="primary wide" disabled={busy}>{busy ? 'Adding…' : 'Add'}</button>
     </form>
   {:else if busy}
     <p class="muted">Searching…</p>
@@ -83,7 +83,7 @@
         <button aria-label="Add {result.title}" disabled={busy} onclick={() => choose(result)}>Add</button>
       </li>
     {:else}
-      {#if results && !chosen}<li class="muted">Nothing found.</li>{/if}
+      {#if results && !chosen}<li class="muted">No results</li>{/if}
     {/each}
   </ul>
 </main>

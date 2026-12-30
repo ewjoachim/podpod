@@ -22,7 +22,7 @@ export function playNextAction(item: Omit<StackItem, 'section'>): Action {
   const { episode_id } = item;
   const asked = stack.items.some((i) => i.episode_id === episode_id && i.section === 'next');
   return {
-    label: asked ? "Don't play next" : 'Play next',
+    label: asked ? "Actually don't play next" : 'Play next',
     async run() {
       if (!asked) playNext({ ...item, section: 'next' }, player.episode?.episode_id);
       await record(episode_id, { play_next: !asked });

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { api, type Me } from './lib/api';
   import Link from './lib/Link.svelte';
+  import SideColumn from './lib/SideColumn.svelte';
+  import { wide } from './lib/screen';
   import PlayerBar from './lib/PlayerBar.svelte';
   import { navigate, route } from './lib/router.svelte';
   import AddSubscription from './pages/AddSubscription.svelte';
@@ -61,6 +63,7 @@
 {:else if me === null || route.path === '/login'}
   <Login />
 {:else}
+  {#if wide.current}<SideColumn {me} {page} />{/if}
   {#if page === 'admin'}
     <Admin {me} />
   {:else if page === 'import'}
@@ -76,11 +79,13 @@
   {:else}
     <Stack />
   {/if}
-  <footer class="bottom">
-    {#if page !== 'stack'}<PlayerBar />{/if}
-    <nav>
-      <Link href="/" current={page === 'stack'}>Up next</Link>
-      <Link href="/subscriptions" current={page !== 'stack'}>Podcasts</Link>
-    </nav>
-  </footer>
+  {#if !wide.current}
+    <footer class="bottom">
+      {#if page !== 'stack'}<PlayerBar />{/if}
+      <nav>
+        <Link href="/" current={page === 'stack'}>Up next</Link>
+        <Link href="/subscriptions" current={page !== 'stack'}>Podcasts</Link>
+      </nav>
+    </footer>
+  {/if}
 {/if}

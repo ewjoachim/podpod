@@ -1,13 +1,12 @@
 <script lang="ts">
-  import { api, errorMessage, logout, type Me, type Subscription } from '../lib/api';
+  import { api, errorMessage, type Me, type Subscription } from '../lib/api';
   import Artwork from '../lib/Artwork.svelte';
   import { hue } from '../lib/colors';
-  import { clearDownloads } from '../lib/downloads.svelte';
   import Icon from '../lib/Icon.svelte';
   import Link from '../lib/Link.svelte';
-  import { flush } from '../lib/outbox';
-  import { stop } from '../lib/player.svelte';
+  import { wide } from '../lib/screen';
   import SearchField from '../lib/SearchField.svelte';
+  import { signOut, version } from '../lib/session';
 
   let { me }: { me: Me } = $props();
   let subs: Subscription[] = $state([]);
@@ -37,15 +36,6 @@
     });
     await load();
   }
-
-  async function signOut(): Promise<void> {
-    stop();
-    await flush();
-    await logout();
-    await clearDownloads();
-    localStorage.clear();
-    location.assign('/login');
-  }
 </script>
 
 <main>
@@ -58,7 +48,6 @@
       <h2 class="grow">Your order</h2>
       <button class="link" onclick={() => (reordering = !reordering)}>{reordering ? 'Done' : 'Reorder'}</button>
     </div>
-    <p class="muted small">New episodes play in this order. Older ones take turns when there’s nothing new.</p>
   {/if}
   <ol class="shows">
     {#each subs as sub, i (sub.id)}
@@ -79,9 +68,12 @@
   </ol>
 
   <p class="row links">
-    <Link href="/import">Import from another app</Link>
-    {#if me.is_admin}<Link href="/admin">Admin</Link>{/if}
-    <button class="link" onclick={signOut}>Sign out</button>
+    <Link href="/import">Import</Link>
+    {#if !wide.current}
+      {#if me.is_admin}<Link href="/admin">Admin</Link>{/if}
+      <button class="link" onclick={signOut}>Sign out</button>
+      <span class="version muted small">{version}</span>
+    {/if}
   </p>
 </main>
 

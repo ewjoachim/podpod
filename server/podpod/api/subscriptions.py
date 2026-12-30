@@ -171,7 +171,7 @@ async def subscribe(
             )
         ):
             raise fastapi.HTTPException(
-                fastapi.status.HTTP_409_CONFLICT, "you're already subscribed to this podcast"
+                fastapi.status.HTTP_409_CONFLICT, "You're already subscribed to this podcast"
             )
         last = await session.scalar(
             sa.select(sa.func.max(models.Subscription.rank)).where(models.Subscription.user_id == user.id)

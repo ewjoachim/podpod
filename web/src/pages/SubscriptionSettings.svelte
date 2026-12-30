@@ -7,7 +7,9 @@
 
   const SPEEDS = [0.8, 1, 1.1, 1.2, 1.3, 1.5, 1.75, 2];
 
-  let { id }: { id: string } = $props();
+  /** `beside`: the podcast, when this is a panel next to its page rather than a page. */
+  type Props = { id: string; beside?: Subscription; onchange?: () => unknown };
+  let { id, beside, onchange }: Props = $props();
   let sub: Subscription | undefined = $state();
   let error: string | null = $state(null);
   let refreshing = $state(false);
@@ -20,7 +22,8 @@
   }
 
   $effect(() => {
-    load();
+    if (beside) sub = beside;
+    else void load();
   });
 
   /** Every setting saves by itself. */
@@ -28,9 +31,10 @@
     try {
       const { data, error: e } = await api.PATCH('/api/subscriptions/{subscription_id}', { ...path(), body });
       if (data) sub = data;
+      onchange?.();
       error = e ? errorMessage(e) : null;
     } catch {
-      error = "Couldn't reach the server: this change isn't saved.";
+      error = "No connection. Not saved.";
     }
   }
 
@@ -39,10 +43,11 @@
     await api.POST('/api/subscriptions/{subscription_id}/refresh', path());
     refreshing = false;
     await load();
+    onchange?.();
   }
 
   async function unsubscribe(): Promise<void> {
-    if (!confirm(`Unsubscribe from ${sub?.feed.title}? Your listening history for it is kept.`)) return;
+    if (!confirm(`Unsubscribe from ${sub?.feed.title}?`)) return;
     await api.DELETE('/api/subscriptions/{subscription_id}', path());
     navigate('/subscriptions');
   }
@@ -58,23 +63,23 @@
     value ? new Date(`${value}T00:00`).toISOString() : null;
 </script>
 
-<main>
-  <PageTitle title="Settings" back="/subscriptions/{id}" />
+<svelte:element this={beside ? 'aside' : 'main'} class={beside && 'panel'}>
+  {#if beside}<h2>Settings</h2>{:else}<PageTitle title="Settings" back="/subscriptions/{id}" />{/if}
   {#if error}<p class="notice error">{error}</p>{/if}
   {#if sub}
-    <div class={['row', hue(id)]}>
+    <div class={['row', hue(id)]} hidden={!!beside}>
       <Artwork url={sub.feed.artwork_url} size={44} />
       <strong class="show-name">{sub.feed.title ?? sub.feed.url}</strong>
     </div>
 
-    <h2 class="small muted">Which episodes</h2>
+    <h2 class="small muted">Episodes</h2>
     <div class="card fields">
       <label>
         <span>New since<br /><span class="muted small">Empty: from the beginning</span></span>
         <input type="date" value={toInput(sub.pivot_at)} onchange={(e) => patch({ pivot_at: fromInput(e) })} />
       </label>
       <label>
-        <span>Nothing older than<br /><span class="muted small">Empty: no limit</span></span>
+        Hide older than
         <input
           type="date"
           value={toInput(sub.oldest_at)}
@@ -96,23 +101,25 @@
         </select>
       </label>
       <label>
-        <span>Skip at the start<br /><span class="muted small">Seconds</span></span>
+        <span class="grow">Skip at start</span>
         <input type="number" inputmode="numeric" min="0" max="600" value={sub.trim_start_s} onchange={(e) => patch({ trim_start_s: seconds(e) })} />
+        s
       </label>
       <label>
-        <span>Skip at the end<br /><span class="muted small">Seconds</span></span>
+        <span class="grow">Skip at end</span>
         <input type="number" inputmode="numeric" min="0" max="600" value={sub.trim_end_s} onchange={(e) => patch({ trim_end_s: seconds(e) })} />
+        s
       </label>
     </div>
 
     <h2 class="small muted">Podcast</h2>
     <div class="card fields">
       <label>
-        <span>Paused<br /><span class="muted small">Keeps it here, out of Up next</span></span>
+        <span>Paused<br /><span class="muted small">Not in Up next</span></span>
         <input type="checkbox" checked={sub.paused} onchange={(e) => patch({ paused: e.currentTarget.checked })} />
       </label>
-      <button onclick={refresh} disabled={refreshing}>{refreshing ? 'Checking…' : 'Check for new episodes'}</button>
+      <button onclick={refresh} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh'}</button>
     </div>
     <button class="link error" onclick={unsubscribe}>Unsubscribe</button>
   {/if}
-</main>
+</svelte:element>

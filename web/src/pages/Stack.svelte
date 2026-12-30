@@ -8,12 +8,13 @@
   import { dismiss, last, playNextAction, reopen } from '../lib/marks.svelte';
   import type { Action } from '../lib/MenuButton.svelte';
   import PlayerCard from '../lib/PlayerCard.svelte';
-  import { left, play, player, refresh } from '../lib/player.svelte';
+  import { left, play, refresh, upFirst } from '../lib/player.svelte';
+  import { mouse, wide } from '../lib/screen';
   import { stack } from '../lib/stack.svelte';
 
   type Stop = { item: StackItem; startsIn: number };
 
-  let first = $derived(player.episode ?? stack.items[0]);
+  let first = $derived(upFirst());
   let stops = $derived.by(() => {
     let startsIn = first ? left(first) : 0;
     return stack.items
@@ -54,7 +55,7 @@
     { label: 'Dismiss', run: () => dismiss(item) },
   ];
   const progress = (item: StackItem): string =>
-    [item.section === 'next' && 'You asked for this next', item.position_s > 0 && `${duration(Math.max(60, left(item)))} left`]
+    [item.section === 'next' && 'Play next', item.position_s > 0 && `${duration(Math.max(60, left(item)))} left`]
       .filter(Boolean)
       .join(' · ');
 </script>
@@ -68,13 +69,13 @@
       <button class="link" onclick={() => reopen(last.dismissed!.episode_id)}>Undo</button>
     </p>
   {/if}
-  {#if first}<PlayerCard episode={first} />{/if}
+  {#if first && !wide.current}<PlayerCard episode={first} />{/if}
 
   {#if newer.length}
     <div class="row heading">
       <h2 class="grow">Then</h2>
       {#if older.length || stack.total === stack.items.length}
-        <span class="muted">{duration(newTime)} of new episodes</span>
+        <span class="muted">{duration(newTime)} of content</span>
       {/if}
     </div>
     {#each groups as { show, stops } (show.episode_id)}
@@ -84,6 +85,7 @@
           <EpisodeRow
             episode={item}
             actions={actions(item)}
+            inline={mouse.current}
             hue={hue(item.subscription_id)}
             time={duration(startsIn)}
             note={progress(item)}
@@ -96,12 +98,13 @@
   {/if}
 
   {#if older.length}
-    <h3>Older, taking turns</h3>
+    <h3>Older</h3>
     <ul class="line episodes timed">
       {#each older as { item, startsIn }, i (item.episode_id)}
         <EpisodeRow
           episode={item}
           actions={actions(item)}
+          inline={mouse.current}
           hue={hue(item.subscription_id)}
           time={duration(startsIn)}
           note={[item.show_title, progress(item)].filter(Boolean).join(' · ')}
@@ -113,8 +116,8 @@
     </ul>
   {/if}
   {#if stack.total > stack.items.length}
-    <p class="muted small">And {stack.total - stack.items.length} more.</p>
+    <p class="muted small">{stack.total - stack.items.length} more</p>
   {:else if stack.loaded && !stack.total}
-    <p class="muted">Nothing to play. <Link href="/subscriptions">Add a podcast</Link></p>
+    <p class="muted">Nothing left. <Link href="/subscriptions">Add a podcast</Link></p>
   {/if}
 </main>

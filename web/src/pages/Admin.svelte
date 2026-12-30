@@ -71,14 +71,14 @@
   <section>
     <h2>Invite someone</h2>
     <form class="row" onsubmit={createInvite}>
-      <input placeholder="Note (e.g. “for Eve”)" maxlength="200" bind:value={form.note} />
+      <input placeholder="Note" maxlength="200" bind:value={form.note} />
       <label>Valid <input type="number" min="1" max="90" bind:value={form.expires_in_days} /> days</label>
       <label><input type="checkbox" bind:checked={form.grants_admin} /> Admin</label>
       <button class="primary">Create link</button>
     </form>
     {#if created}
       <div class="notice">
-        <p>Send this link. <strong>It is shown only once</strong> and works for one sign-up.</p>
+        <p>Works once. Copy it now, it won’t be shown again.</p>
         <div class="row">
           <input readonly value={created.url} onfocus={(e) => e.currentTarget.select()} />
           <button onclick={() => copy(created!.url)}>{copied ? 'Copied' : 'Copy'}</button>

@@ -4,7 +4,9 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
-RUN npm run check && npm run build
+RUN npm run check
+ARG BUILD_VERSION=0.0.0
+RUN VITE_VERSION="$BUILD_VERSION" npm run build
 
 FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 
