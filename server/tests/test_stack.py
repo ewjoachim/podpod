@@ -1,4 +1,4 @@
-"""The ordering rules of docs/DESIGN.md §4.3, starting with its examples."""
+"""The ordering rules of podpod.stack, starting with a few worked examples."""
 
 import dataclasses
 import datetime as dt

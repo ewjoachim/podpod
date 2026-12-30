@@ -1,4 +1,4 @@
-"""Finds multi-part releases ("The Fall of Rome 2/4") from episode titles (docs/DESIGN.md §4.4).
+"""Finds multi-part releases ("The Fall of Rome 2/4") from episode titles.
 
 Two signals: parts with the same series name, then, for parts that each have their own title,
 consecutive numbers in consecutive releases.

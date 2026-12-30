@@ -1,4 +1,15 @@
-"""The listening stack: what plays next, as a pure function (docs/DESIGN.md §4.2 and §4.3)."""
+"""The listening stack: what plays next, as a pure function.
+
+Each show has a new side (from its pivot date on, oldest first) and an old side (before it, newest
+first). In order:
+
+1. The show last listened to: its unfinished episodes, then its new side.
+2. Other shows with an unfinished episode, by rank, each followed by the rest of its new side.
+3. The new side of the other shows, by rank.
+4. The old sides, one item per show in turn.
+
+A multi-part series counts as one item.
+"""
 
 import datetime as dt
 import itertools

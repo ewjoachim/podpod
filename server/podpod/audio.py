@@ -1,7 +1,7 @@
 """The server's copy of each episode.
 
 Every device plays this copy rather than the podcast's: hosts insert different ads in every
-download, so a position saved on one device would be wrong on another (docs/DESIGN.md §5).
+download, so a position saved on one device would be wrong on another.
 
 The files on disk are the only state. A file's access time is set explicitly when it's used.
 """

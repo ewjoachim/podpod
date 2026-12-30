@@ -2,9 +2,6 @@
 
 A personal podcast player for iPhone + Mac built around one deterministic listening stack.
 
-- [Design doc](docs/DESIGN.md)
-- [Mockups](docs/mockups.html) (open in a browser)
-
 ## Layout
 
 - `server/`: FastAPI app (`podpod` package), Alembic migrations, tests.
