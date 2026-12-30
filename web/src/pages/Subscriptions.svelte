@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate';
+  import { fromAction } from 'svelte/attachments';
+  import { dragHandle, dragHandleZone, type DndEvent } from 'svelte-dnd-action';
   import { api, errorMessage, type Me, type Subscription } from '../lib/api';
   import Artwork from '../lib/Artwork.svelte';
   import { hue } from '../lib/colors';
@@ -8,14 +11,17 @@
   import SearchField from '../lib/SearchField.svelte';
   import { signOut, version } from '../lib/session';
 
+  const FLIP_MS = 150;
+
   let { me }: { me: Me } = $props();
   let subs: Subscription[] = $state([]);
+  let saved: Subscription[] = [];
   let error: string | null = $state(null);
   let reordering = $state(false);
 
   async function load(): Promise<void> {
     const { data, error: e } = await api.GET('/api/subscriptions');
-    subs = data ?? [];
+    subs = saved = data ?? [];
     error = e ? errorMessage(e) : null;
   }
 
@@ -23,23 +29,28 @@
     load();
   });
 
-  /** Move within the list: one request, the server writes one row. */
-  async function move(sub: Subscription, delta: -1 | 1): Promise<void> {
-    const i = subs.indexOf(sub);
-    const j = i + delta;
-    if (j < 0 || j >= subs.length) return;
-    // Moving up = placing after the item two above (or first); down = after the next one.
-    const after = delta === -1 ? (subs[j - 1]?.id ?? null) : subs[j]!.id;
-    await api.POST('/api/subscriptions/{subscription_id}/move', {
-      params: { path: { subscription_id: sub.id } },
-      body: { after_id: after },
-    });
-    await load();
+  async function drop({ detail }: CustomEvent<DndEvent<Subscription>>): Promise<void> {
+    subs = detail.items;
+    const i = subs.findIndex((sub) => sub.id === detail.info.id);
+    try {
+      const { error: e } = await api.POST('/api/subscriptions/{subscription_id}/move', {
+        params: { path: { subscription_id: detail.info.id } },
+        body: { after_id: subs[i - 1]?.id ?? null },
+      });
+      error = e ? errorMessage(e) : null;
+    } catch {
+      error = 'No connection.';
+    }
+    if (error) subs = saved;
+    else saved = detail.items;
   }
 </script>
 
 <main>
-  <h1>Podcasts</h1>
+  <div class="row title-row">
+    <h1 class="grow">Podcasts</h1>
+    <Link href="/import" class="button">Import</Link>
+  </div>
   <SearchField />
   {#if error}<p class="notice error">{error}</p>{/if}
 
@@ -49,32 +60,42 @@
       <button class="link" onclick={() => (reordering = !reordering)}>{reordering ? 'Done' : 'Reorder'}</button>
     </div>
   {/if}
-  <ol class="shows">
-    {#each subs as sub, i (sub.id)}
-      <li class={hue(sub.id)}>
-        {#if reordering}
+  {#if reordering}
+    <ol
+      class="shows"
+      aria-label="Your order"
+      {@attach fromAction(dragHandleZone<Subscription>, () => ({ items: subs, flipDurationMs: FLIP_MS, dropTargetStyle: {} }))}
+      onconsider={(e) => (subs = e.detail.items)}
+      onfinalize={drop}
+    >
+      {#each subs as sub, i (sub.id)}
+        <li class={['show', hue(sub.id)]} aria-label={sub.feed.title} animate:flip={{ duration: FLIP_MS }}>
           {@render show(sub, i)}
-          <button aria-label="Move up" disabled={i === 0} onclick={() => move(sub, -1)}>↑</button>
-          <button aria-label="Move down" disabled={i === subs.length - 1} onclick={() => move(sub, 1)}>↓</button>
-        {:else}
+          <span class="handle muted" {@attach fromAction(dragHandle)} aria-label="Move {sub.feed.title}"><Icon name="drag" /></span>
+        </li>
+      {/each}
+    </ol>
+  {:else}
+    <ol class="shows">
+      {#each subs as sub, i (sub.id)}
+        <li class={['show', hue(sub.id)]}>
           <Link href="/subscriptions/{sub.id}" class="row">
             {@render show(sub, i)}
             {#if sub.new_count && !sub.paused}<strong class="small nowrap">{sub.new_count} new</strong>{/if}
             <span class="muted"><Icon name="next" size={18} /></span>
           </Link>
-        {/if}
-      </li>
-    {/each}
-  </ol>
+        </li>
+      {/each}
+    </ol>
+  {/if}
 
-  <p class="row links">
-    <Link href="/import">Import</Link>
-    {#if !wide.current}
+  {#if !wide.current}
+    <p class="row links">
       {#if me.is_admin}<Link href="/admin">Admin</Link>{/if}
       <button class="link" onclick={signOut}>Sign out</button>
       <span class="version muted small">{version}</span>
-    {/if}
-  </p>
+    </p>
+  {/if}
 </main>
 
 {#snippet show(sub: Subscription, i: number)}
