@@ -17,7 +17,7 @@ def choose(page: sync_api.Page, title: str, action: str) -> None:
     page.locator("ul.episodes li").filter(has=page.get_by_text(title, exact=True)).get_by_role(
         "button"
     ).click()
-    page.get_by_role("menuitem", name=action).click()
+    page.get_by_role("menuitem", name=action, exact=True).click()
 
 
 def player(page: sync_api.Page) -> sync_api.Locator:

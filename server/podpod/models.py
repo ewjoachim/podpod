@@ -215,3 +215,4 @@ class EpisodeState(Base):
     status: orm.Mapped[str | None]  # NULL = open
     status_source: orm.Mapped[str | None]
     status_at: orm.Mapped[dt.datetime | None]
+    play_next_at: orm.Mapped[dt.datetime | None]  # when it was asked for; NULL = it wasn't

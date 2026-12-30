@@ -13,8 +13,19 @@ export const stack = $state({
 
 /** Takes an episode off the list right away; the server's answer, when there is one, replaces it. */
 export function drop(episodeId: string): void {
-  stack.items = stack.items.filter((i) => i.episode_id !== episodeId);
-  localStorage.setItem(KEY, JSON.stringify({ items: stack.items, total: stack.total }));
+  replace(stack.items.filter((i) => i.episode_id !== episodeId));
+}
+
+/** Puts an episode right after the one playing and those already asked for, until the server answers. */
+export function playNext(item: StackItem, playing: string | undefined): void {
+  const rest = stack.items.filter((i) => i.episode_id !== item.episode_id);
+  const before = rest.filter((i) => i.episode_id === playing || i.section === 'next');
+  replace([...before, { ...item, section: 'next' }, ...rest.filter((i) => !before.includes(i))]);
+}
+
+function replace(items: StackItem[]): void {
+  stack.items = items;
+  localStorage.setItem(KEY, JSON.stringify({ items, total: stack.total }));
 }
 
 /** Sends what the server doesn't know yet first, so the order takes it into account. */

@@ -79,6 +79,15 @@ async def test_stack_follows_listening(me: Listener) -> None:
     assert await me.stack() == ["a1", "a2", "a3"]
 
 
+async def test_play_next(me: Listener) -> None:
+    await me.patch("a1", 3, position_s=400, listened_s=400)
+    await me.patch("b2", 2, play_next=True)
+    assert await me.stack() == ["a1", "b2", "b1", "b3", "a2", "a3"]
+    assert me.items["b2"]["section"] == "next"
+    await me.patch("b2", 1, play_next=False)
+    assert await me.stack() == ["a1", "a2", "a3", "b1", "b2", "b3"]
+
+
 async def test_latest_position_wins_and_replays_are_harmless(me: Listener) -> None:
     await me.patch("a1", 5, position_s=500, listened_s=300)
     late = await me.patch("a1", 10, position_s=100, listened_s=90)

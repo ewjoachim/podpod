@@ -51,6 +51,7 @@ class StatePatch(pydantic.BaseModel):
     position_s: Annotated[float | None, pydantic.Field(ge=0)] = None
     listened_s: Annotated[float | None, pydantic.Field(ge=0)] = None  # total so far, not since last time
     status: EpisodeStatus | None = None
+    play_next: bool | None = None
 
 
 def episode_status(state: models.EpisodeState | None) -> EpisodeStatus:
@@ -85,6 +86,7 @@ async def user_stack(session: deps.DB, user_id: str) -> list[tuple[str, stack.Se
             models.EpisodeState.status,
             models.EpisodeState.status_source,
             models.EpisodeState.status_at,
+            models.EpisodeState.play_next_at,
         )
         .outerjoin(
             models.EpisodeState,
@@ -109,6 +111,7 @@ async def user_stack(session: deps.DB, user_id: str) -> list[tuple[str, stack.Se
                 last_played_at=r.last_played_at,
                 status=r.status,
                 completed_at=r.status_at if r.status_source == "completed" else None,
+                play_next_at=r.play_next_at,
             )
             for r in rows
         ],
@@ -195,6 +198,8 @@ def apply_patch(state: models.EpisodeState, patch: StatePatch, *, now: dt.dateti
             None if patch.status == "open" else "completed" if patch.status == "completed" else "manual"
         )
         state.status_at = at
+    if patch.play_next is not None:
+        state.play_next_at = at if patch.play_next else None
 
 
 @router.patch("/episodes/{episode_id}/state")

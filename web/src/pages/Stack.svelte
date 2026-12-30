@@ -5,7 +5,7 @@
   import EpisodeRow from '../lib/EpisodeRow.svelte';
   import InstallNote from '../lib/InstallNote.svelte';
   import Link from '../lib/Link.svelte';
-  import { dismiss, last, reopen } from '../lib/marks.svelte';
+  import { dismiss, last, playNextAction, reopen } from '../lib/marks.svelte';
   import type { Action } from '../lib/MenuButton.svelte';
   import PlayerCard from '../lib/PlayerCard.svelte';
   import { left, play, player, refresh } from '../lib/player.svelte';
@@ -32,7 +32,10 @@
   let groups = $derived(
     newer.reduce<{ show: StackItem; stops: Stop[] }[]>((all, stop) => {
       const group = all.at(-1);
-      if (group?.show.subscription_id === stop.item.subscription_id) group.stops.push(stop);
+      const same =
+        group?.show.subscription_id === stop.item.subscription_id &&
+        (group.show.section === 'next') === (stop.item.section === 'next');
+      if (same) group.stops.push(stop);
       else all.push({ show: stop.item, stops: [stop] });
       return all;
     }, []),
@@ -47,10 +50,13 @@
 
   const actions = (item: StackItem): Action[] => [
     { label: 'Play now', run: () => play(item) },
+    playNextAction(item),
     { label: 'Dismiss', run: () => dismiss(item) },
   ];
-  const progress = (item: StackItem): string | undefined =>
-    item.position_s > 0 ? `${duration(Math.max(60, left(item)))} left` : undefined;
+  const progress = (item: StackItem): string =>
+    [item.section === 'next' && 'You asked for this next', item.position_s > 0 && `${duration(Math.max(60, left(item)))} left`]
+      .filter(Boolean)
+      .join(' · ');
 </script>
 
 <main>

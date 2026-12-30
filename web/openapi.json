@@ -823,6 +823,7 @@
           "section": {
             "enum": [
               "current",
+              "next",
               "unfinished",
               "new",
               "old"
@@ -957,6 +958,17 @@
               }
             ],
             "title": "Listened S"
+          },
+          "play_next": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Play Next"
           },
           "position_s": {
             "anyOf": [
