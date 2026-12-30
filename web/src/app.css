@@ -53,7 +53,8 @@ svg { display: block; flex: none; }
 .artwork { border-radius: 18%; object-fit: cover; flex: none; background: var(--track); }
 .show-name { color: var(--show); }
 .hidden { position: absolute; opacity: 0; width: 1px; height: 1px; }
-img.logo { display: block; width: 96px; height: 96px; margin: 0 0 1.5rem; }
+img.logo { display: block; width: 96px; height: 96px; margin: 0 auto 1.5rem; }
+main:has(> img.logo) { text-align: center; }
 
 button, .button {
   font: inherit; font-weight: 600; color: inherit; background: var(--card); border: 0; border-radius: 12px;
