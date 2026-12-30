@@ -1,5 +1,6 @@
 <script lang="ts">
   import EpisodeRow from '../lib/EpisodeRow.svelte';
+  import InstallNote from '../lib/InstallNote.svelte';
   import Link from '../lib/Link.svelte';
   import { lastMark, mark } from '../lib/marks.svelte';
   import { refresh } from '../lib/player.svelte';
@@ -27,6 +28,7 @@
 
 <main>
   <h1>Up next</h1>
+  <InstallNote />
   {#if lastMark.episodeId}
     <p class="notice row">
       <span class="grow">{lastMark.mark === 'played' ? 'Marked as played' : 'Dismissed'}: {lastMark.title}</span>

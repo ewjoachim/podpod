@@ -6,8 +6,8 @@ const AHEAD_S = 2 * 3600;
 /** Episodes on this device, as blob: URLs: the player needs them without waiting. */
 export const downloads = new SvelteMap<string, string>();
 
-// Only the installed app: a browser tab on a computer has little use for 2 h of audio.
-const enabled = matchMedia('(display-mode: standalone)').matches;
+// Only the installed app downloads episodes.
+export const installed = matchMedia('(display-mode: standalone)').matches;
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -34,7 +34,7 @@ async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStor
 
 /** Makes the episodes saved earlier playable. Call once, before anything plays. */
 export async function openDownloads(): Promise<void> {
-  if (!enabled) return;
+  if (!installed) return;
   void navigator.storage?.persist?.();
   for (const id of (await withStore('readonly', (s) => s.getAllKeys())) as string[]) {
     downloads.set(id, URL.createObjectURL(await withStore('readonly', (s) => s.get(id) as IDBRequest<Blob>)));
@@ -63,7 +63,7 @@ let syncing = false;
 
 /** Brings what's on the device in line with the stack. `playing` is never removed. */
 export async function syncDownloads(items: StackItem[], playing: string | undefined): Promise<void> {
-  if (!enabled || syncing || !navigator.onLine) return;
+  if (!installed || syncing || !navigator.onLine) return;
   syncing = true;
   try {
     const ids = wanted(items);
