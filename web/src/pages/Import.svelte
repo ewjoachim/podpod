@@ -10,6 +10,10 @@
     error?: string;
   };
 
+  const SHORTCUT = 'https://www.icloud.com/shortcuts/cf271c3d6e8f417e9777acf8b21ffd64';
+  // The shortcut is found by its name, and opens the address it's given followed by "#feeds=…".
+  const runShortcut = `shortcuts://run-shortcut?name=podpod%20import&input=text&text=${encodeURIComponent(`${location.origin}/import`)}`;
+
   const toItems = (entries: ImportEntry[]): Item[] => entries.map((e) => ({ ...e, status: 'ready' }));
 
   let items: Item[] = $state(toItems(parseFragment(route.hash)));
@@ -102,16 +106,13 @@
     <input type="file" aria-label="OPML file" onchange={openFile} />
 
     <h2>From Apple Podcasts</h2>
-    <p class="muted small">On your iPhone, create this shortcut in the Shortcuts app, then run it:</p>
-    <ol class="small">
-      <li><b>Get Podcasts from Library</b></li>
-      <li>
-        <b>Repeat with Each</b> podcast, containing one <b>Text</b> action: the repeat item's <b>Feed URL</b>, a
-        space, then the repeat item's <b>Name</b>
-      </li>
-      <li><b>Combine Text</b>: the repeat results, with new lines</li>
-      <li><b>URL Encode</b> the combined text</li>
-      <li><b>Open URLs</b>: <code class="break">{location.origin}/import#feeds=</code> followed by the encoded text</li>
-    </ol>
+    <p class="muted small">
+      On your iPhone, install the shortcut once, keeping its name. Then use it to bring your podcasts here: you can
+      check the list before importing.
+    </p>
+    <div class="row">
+      <a class="button" href={SHORTCUT} target="_blank" rel="noreferrer">1. Install the shortcut</a>
+      <a class="button" href={runShortcut}>2. Get my podcasts</a>
+    </div>
   {/if}
 </main>
