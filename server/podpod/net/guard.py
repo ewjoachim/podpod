@@ -17,10 +17,10 @@ TLS still uses the original hostname for SNI and certificate checks: httpcore ta
 the request URL, not from the address we hand back.
 """
 
+import collections.abc
 import ipaddress
 import socket
 import ssl
-from collections.abc import AsyncGenerator, Iterable
 
 import anyio
 import httpcore
@@ -63,7 +63,7 @@ def is_public_address(ip: Address) -> bool:
     return ip.is_global and not ip.is_multicast
 
 
-def check_addresses(host: str, addresses: Iterable[str]) -> list[str]:
+def check_addresses(host: str, addresses: collections.abc.Iterable[str]) -> list[str]:
     """Return the addresses, or raise if there are none or any of them isn't public.
 
     All-or-nothing: a name that resolves to one public and one private address is refused,
@@ -98,7 +98,7 @@ class GuardedNetworkBackend(httpcore.AsyncNetworkBackend):
         port: int,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]  # httpcore's interface
         local_address: str | None = None,
-        socket_options: Iterable[httpcore.SOCKET_OPTION] | None = None,
+        socket_options: collections.abc.Iterable[httpcore.SOCKET_OPTION] | None = None,
     ) -> httpcore.AsyncNetworkStream:
         try:
             resolved = await self.resolve(host, port)
@@ -124,7 +124,7 @@ class GuardedNetworkBackend(httpcore.AsyncNetworkBackend):
         self,
         path: str,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
-        socket_options: Iterable[httpcore.SOCKET_OPTION] | None = None,
+        socket_options: collections.abc.Iterable[httpcore.SOCKET_OPTION] | None = None,
     ) -> httpcore.AsyncNetworkStream:
         raise BlockedDestinationError("unix sockets are not allowed")
 
@@ -164,7 +164,7 @@ def make_client(
     )
 
 
-async def iter_limited(response: httpx.Response, max_bytes: int) -> AsyncGenerator[bytes]:
+async def iter_limited(response: httpx.Response, max_bytes: int) -> collections.abc.AsyncGenerator[bytes]:
     """Stream a response body, refusing anything larger than ``max_bytes``."""
     declared = response.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > max_bytes:

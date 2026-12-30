@@ -1,12 +1,12 @@
 """HTTP layer: OIDC routes, sessions, admin API, CSRF origin check."""
 
+import fastapi
 import httpx
 import pytest
-from fastapi import FastAPI
-from podpod.auth.sessions import COOKIE_NAME
-from podpod.settings import Settings
+from podpod import settings
+from podpod.auth import sessions
 
-from .conftest import PUBLIC_URL, make_client
+from . import conftest
 
 pytestmark = pytest.mark.anyio
 
@@ -18,7 +18,7 @@ async def test_healthz(client: httpx.AsyncClient) -> None:
 
 async def test_api_requires_a_session(client: httpx.AsyncClient) -> None:
     assert (await client.get("/api/me")).status_code == 401
-    client.cookies.set(COOKIE_NAME, "forged")
+    client.cookies.set(sessions.COOKIE_NAME, "forged")
     assert (await client.get("/api/me")).status_code == 401
 
 
@@ -27,7 +27,7 @@ async def test_providers_are_listed(client: httpx.AsyncClient) -> None:
 
 
 async def _oidc_login(
-    app: FastAPI, client: httpx.AsyncClient, userinfo: dict, invite: str | None
+    app: fastapi.FastAPI, client: httpx.AsyncClient, userinfo: dict, invite: str | None
 ) -> httpx.Response:
     app.state.oauth.client.userinfo = userinfo
     params = {"invite": invite} if invite else {}
@@ -40,12 +40,14 @@ async def _oidc_login(
     return await client.get("/auth/callback/google", params={"code": "c", "state": "s"})
 
 
-async def test_full_sign_up_through_oidc(app: FastAPI, make_account, settings: Settings) -> None:
+async def test_full_sign_up_through_oidc(
+    app: fastapi.FastAPI, make_account, settings: settings.Settings
+) -> None:
     admin = await make_account(admin=True)
     created = (await admin.client.post("/api/admin/invites", json={"note": "for Eve"})).json()
-    token = created["url"].removeprefix(f"{PUBLIC_URL}/invite/")
+    token = created["url"].removeprefix(f"{conftest.PUBLIC_URL}/invite/")
 
-    async with make_client(app) as eve:
+    async with conftest.make_client(app) as eve:
         assert (await eve.get(f"/api/invites/{token}")).json() == {
             "valid": True,
             "note": "for Eve",
@@ -63,9 +65,9 @@ async def test_full_sign_up_through_oidc(app: FastAPI, make_account, settings: S
         assert me["email"] == "eve@example.org" and me["is_admin"] is False
 
         # Signing out ends the session server-side, not just in this browser.
-        stolen = eve.cookies[COOKIE_NAME]
+        stolen = eve.cookies[sessions.COOKIE_NAME]
         assert (await eve.post("/auth/logout")).status_code == 204
-        eve.cookies.set(COOKIE_NAME, stolen)
+        eve.cookies.set(sessions.COOKIE_NAME, stolen)
         assert (await eve.get("/api/me")).status_code == 401
 
     invites = (await admin.client.get("/api/admin/invites")).json()
@@ -73,14 +75,14 @@ async def test_full_sign_up_through_oidc(app: FastAPI, make_account, settings: S
     assert "url" not in invites[0]  # the link is only ever shown at creation
 
 
-async def test_oidc_without_invite_is_refused(app: FastAPI, client: httpx.AsyncClient) -> None:
+async def test_oidc_without_invite_is_refused(app: fastapi.FastAPI, client: httpx.AsyncClient) -> None:
     done = await _oidc_login(app, client, {"iss": "https://idp.test", "sub": "stranger"}, None)
     assert done.headers["location"] == "/login?error=invite_required"
-    assert COOKIE_NAME not in client.cookies
+    assert sessions.COOKIE_NAME not in client.cookies
 
 
 async def test_oidc_with_a_bad_invite_stops_before_the_provider(
-    app: FastAPI, client: httpx.AsyncClient
+    app: fastapi.FastAPI, client: httpx.AsyncClient
 ) -> None:
     done = await _oidc_login(app, client, {}, "nope")
     assert done.status_code == 303 and done.headers["location"] == "/login?error=invite_invalid"
@@ -140,16 +142,16 @@ async def test_cross_origin_writes_are_refused(make_account) -> None:
     assert (await admin.client.post("/api/admin/invites", json={})).status_code == 403
 
 
-async def test_web_app_is_served_with_client_side_routes(settings: Settings, tmp_path) -> None:
-    from asgi_lifespan import LifespanManager  # ruff: ignore[import-outside-top-level]
-    from podpod.main import create_app  # ruff: ignore[import-outside-top-level]
+async def test_web_app_is_served_with_client_side_routes(settings: settings.Settings, tmp_path) -> None:
+    import asgi_lifespan  # ruff: ignore[import-outside-top-level]
+    from podpod import main  # ruff: ignore[import-outside-top-level]
 
     dist = tmp_path / "dist"
     (dist / "assets").mkdir(parents=True)
     (dist / "index.html").write_text("<!doctype html>app")
     (dist / "assets" / "index-abc123.js").write_text("console.log(1)")
-    app = create_app(settings.model_copy(update={"static_dir": dist}))
-    async with LifespanManager(app), make_client(app) as c:
+    app = main.create_app(settings.model_copy(update={"static_dir": dist}))
+    async with asgi_lifespan.LifespanManager(app), conftest.make_client(app) as c:
         for path in ("/", "/admin", "/invite/some-token"):
             r = await c.get(path)
             assert r.status_code == 200 and r.text == "<!doctype html>app", path

@@ -5,7 +5,7 @@ import datetime as dt
 import random
 
 import pytest
-from podpod.stack import StackEpisode, StackShow, build_stack
+from podpod import stack
 
 PIVOT = dt.datetime(2026, 6, 1, tzinfo=dt.UTC)
 NOON = dt.datetime(2026, 12, 1, 12, tzinfo=dt.UTC)
@@ -16,12 +16,12 @@ class World:
 
     def __init__(self, story: int = 8) -> None:
         self.shows = {
-            "t": StackShow(id="t", rank="1", pivot_at=PIVOT),
-            "s": StackShow(id="s", rank="2"),
-            "c": StackShow(id="c", rank="3", pivot_at=PIVOT),
-            "h": StackShow(id="h", rank="4", pivot_at=PIVOT),
+            "t": stack.StackShow(id="t", rank="1", pivot_at=PIVOT),
+            "s": stack.StackShow(id="s", rank="2"),
+            "c": stack.StackShow(id="c", rank="3", pivot_at=PIVOT),
+            "h": stack.StackShow(id="h", rank="4", pivot_at=PIVOT),
         }
-        self.episodes: dict[str, StackEpisode] = {}
+        self.episodes: dict[str, stack.StackEpisode] = {}
         self.clock = NOON
         self.add("T1", "T2", "C1", "C2", *(f"S{n}" for n in range(1, story + 1)))
         self.add(*(f"{show}{n}" for show in "tch" for n in (7, 8, 9)))
@@ -30,7 +30,7 @@ class World:
         for name in names:
             date = PIVOT + dt.timedelta(days=int(name[1:]) - (0 if name[0].isupper() else 100))
             show = name[0].lower()
-            self.episodes[name] = StackEpisode(id=name, show_id=show, pub_date=date, **fields)
+            self.episodes[name] = stack.StackEpisode(id=name, show_id=show, pub_date=date, **fields)
 
     def update(self, name: str, **fields) -> None:
         self.episodes[name] = dataclasses.replace(self.episodes[name], **fields)
@@ -49,7 +49,7 @@ class World:
         self.finish(*sorted(n for n in self.episodes if n[0].isupper()))
 
     def stack(self) -> str:
-        return " ".join(name for name, _ in build_stack(self.shows.values(), self.episodes.values()))
+        return " ".join(name for name, _ in stack.build_stack(self.shows.values(), self.episodes.values()))
 
 
 OLD = "t9 c9 h9 t8 c8 h8 t7 c7 h7"
@@ -159,9 +159,11 @@ def test_the_list_is_what_really_plays(seed: int) -> None:
     w.play(*rng.sample(names, 3))
     w.finish(*rng.sample(names, 3))
     while True:
-        plan = build_stack(w.shows.values(), w.episodes.values())
+        plan = stack.build_stack(w.shows.values(), w.episodes.values())
         if not plan or plan[0][1] == "old":
             break
         w.finish(plan[0][0])
-        after = [n for n, section in build_stack(w.shows.values(), w.episodes.values()) if section != "old"]
+        after = [
+            n for n, section in stack.build_stack(w.shows.values(), w.episodes.values()) if section != "old"
+        ]
         assert after == [n for n, section in plan[1:] if section != "old"]

@@ -1,20 +1,20 @@
 """Run Alembic migrations programmatically (the container entrypoint runs `podpod migrate`)."""
 
-from pathlib import Path
+import pathlib
 
-from alembic import command
-from alembic.config import Config
+lazy import alembic.command
+lazy import alembic.config
 
-MIGRATIONS = Path(__file__).parent / "migrations"
+MIGRATIONS = pathlib.Path(__file__).parent / "migrations"
 
 
-def alembic_config(database_path: Path | str) -> Config:
-    config = Config()
+def alembic_config(database_path: pathlib.Path | str) -> alembic.config.Config:
+    config = alembic.config.Config()
     config.set_main_option("script_location", str(MIGRATIONS))
     config.attributes["database_path"] = str(database_path)
     return config
 
 
-def upgrade(database_path: Path | str, revision: str = "head") -> None:
-    Path(database_path).parent.mkdir(parents=True, exist_ok=True)
-    command.upgrade(alembic_config(database_path), revision)
+def upgrade(database_path: pathlib.Path | str, revision: str = "head") -> None:
+    pathlib.Path(database_path).parent.mkdir(parents=True, exist_ok=True)
+    alembic.command.upgrade(alembic_config(database_path), revision)

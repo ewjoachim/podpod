@@ -5,12 +5,12 @@ It's synchronous and CPU-bound: call it through ``anyio.to_thread``.
 """
 
 import calendar
+import dataclasses
 import datetime as dt
 import hashlib
 import re
-from dataclasses import dataclass, field
+import urllib.parse
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
 
 import feedparser
 
@@ -23,7 +23,7 @@ class FeedParseError(Exception):
     pass
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class ParsedEpisode:
     guid_hash: str
     guid: str | None
@@ -42,14 +42,14 @@ class ParsedEpisode:
     feed_index: int
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class ParsedFeed:
     title: str | None
     author: str | None
     artwork_url: str | None
     link: str | None
     description: str | None
-    episodes: list[ParsedEpisode] = field(default_factory=list)
+    episodes: list[ParsedEpisode] = dataclasses.field(default_factory=list)
 
 
 def episode_identity(guid: str | None, enclosure_url: str | None, title: str, pub: str | None) -> str:
@@ -63,8 +63,10 @@ def episode_identity(guid: str | None, enclosure_url: str | None, title: str, pu
     if guid and guid.strip():
         basis = "guid:" + guid.strip()
     elif enclosure_url:
-        parts = urlsplit(enclosure_url.strip())
-        basis = "url:" + urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path, "", ""))
+        parts = urllib.parse.urlsplit(enclosure_url.strip())
+        basis = "url:" + urllib.parse.urlunsplit(
+            (parts.scheme.lower(), parts.netloc.lower(), parts.path, "", "")
+        )
     else:
         basis = "title:" + _SPACES.sub(" ", title.strip().casefold()) + "|" + (pub or "")
     return hashlib.sha1(basis.encode(), usedforsecurity=False).hexdigest()
@@ -112,7 +114,7 @@ def _enclosure(entry: Any) -> tuple[str, str | None, int | None] | None:
     ]
     for link in candidates:
         mime = (link.get("type") or "").lower() or None
-        path = urlsplit(link["href"]).path.lower()
+        path = urllib.parse.urlsplit(link["href"]).path.lower()
         if (mime and mime.startswith(("audio/", "video/"))) or path.endswith(
             AUDIO_EXTENSIONS + VIDEO_EXTENSIONS
         ):
@@ -123,7 +125,7 @@ def _enclosure(entry: Any) -> tuple[str, str | None, int | None] | None:
 def _is_video(url: str, mime: str | None) -> bool:
     if mime:
         return mime.startswith("video/")
-    return urlsplit(url).path.lower().endswith(VIDEO_EXTENSIONS)
+    return urllib.parse.urlsplit(url).path.lower().endswith(VIDEO_EXTENSIONS)
 
 
 def _text(value: Any) -> str | None:

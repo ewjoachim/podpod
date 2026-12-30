@@ -1,16 +1,14 @@
 """Subscriptions API + feed refresh, against a fake web server behind the real SSRF guard."""
 
-from collections.abc import AsyncIterator
+import collections.abc
 
+import fastapi
 import pytest
-from fastapi import FastAPI
-from podpod.feeds.refresh import FeedError, normalize_feed_url
-from podpod.jobs import refresh_due_feeds
-from podpod.net.guard import make_client
+from podpod import jobs
+from podpod.feeds import refresh
+from podpod.net import guard
 
-from .conftest import days
-from .fakeweb import FakeWeb
-from .feeds import day, item, rss
+from . import conftest, fakeweb, feeds
 
 pytestmark = pytest.mark.anyio
 
@@ -18,10 +16,10 @@ FEED = "http://show.test/feed.xml"
 
 
 @pytest.fixture
-async def web(app: FastAPI) -> AsyncIterator[FakeWeb]:
-    async with FakeWeb() as fake:
+async def web(app: fastapi.FastAPI) -> collections.abc.AsyncIterator[fakeweb.FakeWeb]:
+    async with fakeweb.FakeWeb() as fake:
         await app.state.http.aclose()
-        app.state.http = make_client(fake.backend())
+        app.state.http = guard.make_client(fake.backend())
         yield fake
 
 
@@ -35,24 +33,24 @@ async def web(app: FastAPI) -> AsyncIterator[FakeWeb]:
     ],
 )
 def test_normalize_feed_url(raw: str, url: str) -> None:
-    assert normalize_feed_url(raw) == url
+    assert refresh.normalize_feed_url(raw) == url
 
 
 @pytest.mark.parametrize("raw", ["javascript:alert(1)", "ftp://x.example/feed", "https://"])
 def test_normalize_feed_url_refuses(raw: str) -> None:
-    with pytest.raises(FeedError):
-        normalize_feed_url(raw)
+    with pytest.raises(refresh.FeedError):
+        refresh.normalize_feed_url(raw)
 
 
 def three_episodes() -> str:
-    return rss(
-        item("Ep 3", guid="g3", date=day(3), url="http://cdn.test/3.mp3"),
-        item("Ep 2", guid="g2", date=day(2), url="http://cdn.test/2.mp3"),
-        item("Ep 1", guid="g1", date=day(1), url="http://cdn.test/1.mp3"),
+    return feeds.rss(
+        feeds.item("Ep 3", guid="g3", date=feeds.day(3), url="http://cdn.test/3.mp3"),
+        feeds.item("Ep 2", guid="g2", date=feeds.day(2), url="http://cdn.test/2.mp3"),
+        feeds.item("Ep 1", guid="g1", date=feeds.day(1), url="http://cdn.test/1.mp3"),
     )
 
 
-async def test_subscribe_and_list_episodes(make_account, web: FakeWeb) -> None:
+async def test_subscribe_and_list_episodes(make_account, web: fakeweb.FakeWeb) -> None:
     web.add(FEED, three_episodes(), etag='"v1"')
     me = await make_account()
     created = await me.client.post("/api/subscriptions", json={"url": FEED, "start": "beginning"})
@@ -68,12 +66,12 @@ async def test_subscribe_and_list_episodes(make_account, web: FakeWeb) -> None:
     assert again.status_code == 409
 
 
-async def test_pivot_and_age_limit(make_account, web: FakeWeb) -> None:
+async def test_pivot_and_age_limit(make_account, web: fakeweb.FakeWeb) -> None:
     web.add(
         FEED,
-        rss(
+        feeds.rss(
             *(
-                item(f"Ep {n}", guid=f"g{n}", date=day(n), url=f"http://cdn.test/{n}.mp3")
+                feeds.item(f"Ep {n}", guid=f"g{n}", date=feeds.day(n), url=f"http://cdn.test/{n}.mp3")
                 for n in (5, 4, 3, 2, 1)
             )
         ),
@@ -108,24 +106,24 @@ async def test_pivot_and_age_limit(make_account, web: FakeWeb) -> None:
     assert naive.status_code == 422
 
 
-async def test_same_date_uses_episode_number(make_account, web: FakeWeb) -> None:
+async def test_same_date_uses_episode_number(make_account, web: fakeweb.FakeWeb) -> None:
     def part(n: int) -> str:
-        return item(
+        return feeds.item(
             f"Part {n}",
             guid=f"p{n}",
-            date=day(1),
+            date=feeds.day(1),
             url=f"http://cdn.test/p{n}.mp3",
             extra=f"<itunes:episode>{n}</itunes:episode>",
         )
 
-    web.add(FEED, rss(part(2), part(3), part(1)))
+    web.add(FEED, feeds.rss(part(2), part(3), part(1)))
     me = await make_account()
     sub = (await me.client.post("/api/subscriptions", json={"url": FEED, "start": "beginning"})).json()
     episodes = (await me.client.get(f"/api/subscriptions/{sub['id']}/episodes")).json()
     assert [e["title"] for e in episodes] == ["Part 1", "Part 2", "Part 3"]
 
 
-async def test_start_now_puts_the_back_catalog_on_the_old_side(make_account, web: FakeWeb) -> None:
+async def test_start_now_puts_the_back_catalog_on_the_old_side(make_account, web: fakeweb.FakeWeb) -> None:
     web.add(FEED, three_episodes())
     me = await make_account()
     sub = (await me.client.post("/api/subscriptions", json={"url": FEED})).json()
@@ -138,7 +136,7 @@ async def test_start_now_puts_the_back_catalog_on_the_old_side(make_account, web
     ]
 
 
-async def test_feed_is_shared_between_users(make_account, web: FakeWeb) -> None:
+async def test_feed_is_shared_between_users(make_account, web: fakeweb.FakeWeb) -> None:
     web.add(FEED, three_episodes())
     alice, bob = await make_account(), await make_account()
     a = (await alice.client.post("/api/subscriptions", json={"url": FEED})).json()
@@ -161,7 +159,7 @@ async def test_feed_is_shared_between_users(make_account, web: FakeWeb) -> None:
         ("javascript:alert(1)", "doesn't look like a feed URL"),
     ],
 )
-async def test_bad_urls_are_refused(make_account, web: FakeWeb, url: str, message: str) -> None:
+async def test_bad_urls_are_refused(make_account, web: fakeweb.FakeWeb, url: str, message: str) -> None:
     web.add("http://show.test/page.html", "<html><body>hi</body></html>")
     me = await make_account()
     response = await me.client.post("/api/subscriptions", json={"url": url})
@@ -169,25 +167,29 @@ async def test_bad_urls_are_refused(make_account, web: FakeWeb, url: str, messag
     assert (await me.client.get("/api/subscriptions")).json() == []
 
 
-async def test_refresh_adds_updates_and_marks_gone(app: FastAPI, make_account, web: FakeWeb) -> None:
+async def test_refresh_adds_updates_and_marks_gone(
+    app: fastapi.FastAPI, make_account, web: fakeweb.FakeWeb
+) -> None:
     web.add(FEED, three_episodes(), etag='"v1"')
     me = await make_account()
     sub = (await me.client.post("/api/subscriptions", json={"url": FEED, "start": "beginning"})).json()
 
     # Nothing changed: the server answers 304 to our If-None-Match, and nothing is rewritten.
-    await refresh_due_feeds(app.state.sessionmaker, app.state.http, days(-1))
+    await jobs.refresh_due_feeds(app.state.sessionmaker, app.state.http, conftest.days(-1))
     assert web.requests[-1][2].get("if-none-match") == '"v1"'
 
     web.add(
         FEED,
-        rss(
-            item("Ep 4", guid="g4", date=day(4), url="http://cdn.test/4.mp3"),
-            item("Ep 3 (fixed title)", guid="g3", date=day(3), url="http://cdn.test/3.mp3?ad=xyz"),
-            item("Ep 2", guid="g2", date=day(2), url="http://cdn.test/2.mp3"),
+        feeds.rss(
+            feeds.item("Ep 4", guid="g4", date=feeds.day(4), url="http://cdn.test/4.mp3"),
+            feeds.item(
+                "Ep 3 (fixed title)", guid="g3", date=feeds.day(3), url="http://cdn.test/3.mp3?ad=xyz"
+            ),
+            feeds.item("Ep 2", guid="g2", date=feeds.day(2), url="http://cdn.test/2.mp3"),
         ),
         etag='"v2"',
     )
-    await refresh_due_feeds(app.state.sessionmaker, app.state.http, days(-1))
+    await jobs.refresh_due_feeds(app.state.sessionmaker, app.state.http, conftest.days(-1))
     episodes = (await me.client.get(f"/api/subscriptions/{sub['id']}/episodes")).json()
     assert [(e["title"], e["gone_from_feed"]) for e in episodes] == [
         ("Ep 1", True),  # pruned from the feed, kept by us
@@ -198,7 +200,7 @@ async def test_refresh_adds_updates_and_marks_gone(app: FastAPI, make_account, w
 
 
 async def test_refresh_follows_permanent_moves_and_records_errors(
-    app: FastAPI, make_account, web: FakeWeb
+    app: fastapi.FastAPI, make_account, web: fakeweb.FakeWeb
 ) -> None:
     web.add(FEED, three_episodes())
     me = await make_account()
@@ -215,7 +217,7 @@ async def test_refresh_follows_permanent_moves_and_records_errors(
     assert failed["feed"]["last_error"] == "Couldn't fetch the feed: HTTP 500"
 
 
-async def test_temporary_redirect_keeps_the_url(make_account, web: FakeWeb) -> None:
+async def test_temporary_redirect_keeps_the_url(make_account, web: fakeweb.FakeWeb) -> None:
     web.add(FEED, status=302, location="http://cdn-feeds.test/x.xml")
     web.add("http://cdn-feeds.test/x.xml", three_episodes())
     me = await make_account()
@@ -223,11 +225,11 @@ async def test_temporary_redirect_keeps_the_url(make_account, web: FakeWeb) -> N
     assert sub["feed"]["url"] == FEED
 
 
-async def test_order_and_move(make_account, web: FakeWeb) -> None:
+async def test_order_and_move(make_account, web: fakeweb.FakeWeb) -> None:
     me = await make_account()
     ids = []
     for name in "abc":
-        web.add(f"http://{name}.test/feed.xml", rss(title=f"Show {name}"))
+        web.add(f"http://{name}.test/feed.xml", feeds.rss(title=f"Show {name}"))
         ids.append(
             (await me.client.post("/api/subscriptions", json={"url": f"http://{name}.test/feed.xml"})).json()[
                 "id"
@@ -247,7 +249,7 @@ async def test_order_and_move(make_account, web: FakeWeb) -> None:
     assert titles((await me.client.get("/api/subscriptions")).json()) == ["a", "c"]
 
 
-async def test_playback_settings(make_account, web: FakeWeb) -> None:
+async def test_playback_settings(make_account, web: fakeweb.FakeWeb) -> None:
     web.add(FEED, three_episodes())
     me = await make_account()
     sub = (await me.client.post("/api/subscriptions", json={"url": FEED})).json()

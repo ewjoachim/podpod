@@ -5,18 +5,18 @@ import asyncio
 import json
 import sys
 
-from podpod.auth.invites import create_invite
-from podpod.db import make_engine, make_sessionmaker, session_scope
-from podpod.settings import get_settings
+from podpod import db, migrate, settings
+from podpod.auth import invites
+lazy from podpod import main as web
 
 
 async def _create_invite(*, admin: bool, days: int | None, note: str | None) -> str:
-    settings = get_settings()
-    engine = make_engine(settings.database_path)
+    config = settings.get_settings()
+    engine = db.make_engine(config.database_path)
     try:
-        async with session_scope(make_sessionmaker(engine)) as db:
-            _, url = await create_invite(
-                db, settings, created_by=None, grants_admin=admin, note=note, days=days
+        async with db.session_scope(db.make_sessionmaker(engine)) as session:
+            _, url = await invites.create_invite(
+                session, config, created_by=None, grants_admin=admin, note=note, days=days
             )
         return url
     finally:
@@ -42,17 +42,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "migrate":
-        from podpod.migrate import upgrade  # ruff: ignore[import-outside-top-level]  # keep alembic out of the other commands
-
-        upgrade(get_settings().database_path)
+        migrate.upgrade(settings.get_settings().database_path)
     elif args.command == "create-invite":
         url = asyncio.run(_create_invite(admin=args.admin, days=args.days, note=args.note))
         sys.stdout.write(url + "\n")
     elif args.command == "openapi":
-        from podpod.main import create_app  # ruff: ignore[import-outside-top-level]
-        from podpod.settings import Settings  # ruff: ignore[import-outside-top-level]
-
-        app = create_app(Settings(secret_key="openapi"))  # ruff: ignore[hardcoded-password-argument]  # throwaway, schema only
+        app = web.create_app(settings.Settings(secret_key="openapi"))  # ruff: ignore[hardcoded-password-argument]  # throwaway, schema only
         sys.stdout.write(json.dumps(app.openapi(), indent=2, sort_keys=True) + "\n")
     return 0
 
