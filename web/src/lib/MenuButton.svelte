@@ -15,7 +15,7 @@
   function show(menu: HTMLElement): () => void {
     menu.showPopover();
     const { bottom } = button.getBoundingClientRect();
-    menu.style.top = `${Math.min(bottom, innerHeight - menu.offsetHeight - 16)}px`;
+    menu.style.top = `${Math.min(bottom, innerHeight - menu.offsetHeight - 80)}px`;
     menu.querySelector('button')?.focus({ preventScroll: true });
     const from = scrollY;
     const hide = () => Math.abs(scrollY - from) > 40 && menu.hidePopover();

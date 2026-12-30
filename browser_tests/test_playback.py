@@ -45,6 +45,19 @@ def test_show_becomes_current_after_30_seconds(page: sync_api.Page, server: conf
     listening.expect_order(page, "Science 1", "Science 2")
 
 
+def test_play_next_even_offline(page: sync_api.Page, context: sync_api.BrowserContext) -> None:
+    page.goto("/")
+    listening.play(page, "Tech 1")
+    context.set_offline(True)
+    listening.choose(page, "Science 3", "Play next")
+    listening.expect_order(page, "Tech 1", "Science 3", "Tech 2")
+    context.set_offline(False)
+    listening.wait_for_stack(page, lambda stack: stack["Science 3"]["section"] == "next")
+    listening.seek(page, fakeapp.EPISODE_S - 1)
+    sync_api.expect(listening.player(page)).to_contain_text("Science 3")
+    listening.expect_order(page, "Science 3", "Science 1")
+
+
 def test_marks_made_offline_are_sent_later(page: sync_api.Page, context: sync_api.BrowserContext) -> None:
     page.goto("/")
     listening.expect_order(page, "Tech 1")

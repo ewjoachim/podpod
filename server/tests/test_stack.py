@@ -45,6 +45,11 @@ class World:
             self.play(name)
             self.update(name, status="played", completed_at=self.clock)
 
+    def play_next(self, *names: str) -> None:
+        for name in names:
+            self.clock += dt.timedelta(hours=1)
+            self.update(name, play_next_at=self.clock)
+
     def drain_new(self) -> None:
         self.finish(*sorted(n for n in self.episodes if n[0].isupper()))
 
@@ -103,6 +108,24 @@ def test_dismissing_a_sample_goes_back_to_the_previous_show() -> None:
     assert w.stack().startswith("S2 T1 T2 C2 ")
 
 
+def test_play_next_waits_for_the_current_episode_then_switches_show() -> None:
+    w = World(story=2)
+    w.play("S1")
+    w.play_next("C2")
+    assert w.stack().startswith("S1 C2 C1 T1 T2 S2 ")
+    w.finish("S1", "C2")
+    assert w.stack().startswith("C1 T1 T2 S2 ")
+
+
+def test_play_next_keeps_the_order_asked() -> None:
+    w = World(story=2)
+    w.play("S1")
+    w.play_next("h7", "C1")
+    assert w.stack().startswith("S1 h7 C1 C2 T1 T2 S2 ")
+    w.update("h7", play_next_at=None)
+    assert w.stack().startswith("S1 C1 C2 T1 T2 S2 ")
+
+
 def test_a_mistap_changes_nothing() -> None:
     w = World()
     before = w.stack()
@@ -158,6 +181,7 @@ def test_the_list_is_what_really_plays(seed: int) -> None:
     names = list(w.episodes)
     w.play(*rng.sample(names, 3))
     w.finish(*rng.sample(names, 3))
+    w.play_next(*rng.sample(names, seed % 4))
     while True:
         plan = stack.build_stack(w.shows.values(), w.episodes.values())
         if not plan or plan[0][1] == "old":

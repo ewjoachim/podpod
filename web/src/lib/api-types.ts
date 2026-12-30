@@ -543,7 +543,7 @@ export interface components {
              * Section
              * @enum {string}
              */
-            section: "current" | "unfinished" | "new" | "old";
+            section: "current" | "next" | "unfinished" | "new" | "old";
             /** Show Title */
             show_title: string | null;
             /** Speed */
@@ -588,6 +588,8 @@ export interface components {
             at: string;
             /** Listened S */
             listened_s?: number | null;
+            /** Play Next */
+            play_next?: boolean | null;
             /** Position S */
             position_s?: number | null;
             /** Status */

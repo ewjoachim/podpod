@@ -3,10 +3,11 @@
 Each show has a new side (from its pivot date on, oldest first) and an old side (before it, newest
 first). In order:
 
-1. The show last listened to: its unfinished episodes, then its new side.
-2. Other shows with an unfinished episode, by rank, each followed by the rest of its new side.
-3. The new side of the other shows, by rank.
-4. The old sides, one item per show in turn.
+1. The episode being listened to, then those asked to play next.
+2. The show of the last of these: its unfinished episodes, then its new side.
+3. Other shows with an unfinished episode, by rank, each followed by the rest of its new side.
+4. The new side of the other shows, by rank.
+5. The old sides, one item per show in turn.
 
 A multi-part series counts as one item.
 """
@@ -22,7 +23,7 @@ STARTED_THRESHOLD_S = 30
 
 # "too_old": before the pivot and past the age limit.
 Side = Literal["new", "old", "too_old"]
-Section = Literal["current", "unfinished", "new", "old"]
+Section = Literal["current", "next", "unfinished", "new", "old"]
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
@@ -46,6 +47,7 @@ class StackEpisode:
     last_played_at: dt.datetime | None = None
     status: str | None = None
     completed_at: dt.datetime | None = None
+    play_next_at: dt.datetime | None = None
 
 
 def side_of(pub_date: dt.datetime, pivot_at: dt.datetime | None, oldest_at: dt.datetime | None) -> Side:
@@ -122,12 +124,27 @@ def build_stack(
     # Dismissing an episode also takes back having picked its show.
     played = [e for s in ranked for e in by_show[s.id] if _started(e) and e.status != "dismissed"]
     last_played = max(played, key=_recently_played, default=None)
+    asked = sorted(
+        (play_next_at, e.id, e)
+        for s in ranked
+        for e in by_show[s.id]
+        if (play_next_at := e.play_next_at) and e.status is None and e is not last_played
+    )
+    play_next = [e for _, _, e in asked]
+    # By the time the rest plays, these are over, and the last one asked for is the last one played.
+    last = play_next[-1] if play_next else last_played
+    over = {e.id for e in [last_played, *play_next] if e is not None}
+    for s in ranked:
+        s.unfinished = [e for e in s.unfinished if e.id not in over]
 
     def sections() -> collections.abc.Iterator[tuple[Section, collections.abc.Iterable[StackEpisode]]]:
-        others = [s for s in ranked if last_played is None or s.id != last_played.show_id]
+        if last_played is not None and last_played.status is None:
+            yield "current", [last_played]
+        yield "next", play_next
+        others = [s for s in ranked if last is None or s.id != last.show_id]
         for s in ranked:
-            if last_played is not None and s.id == last_played.show_id:
-                yield "current", s.block(last_played)
+            if last is not None and s.id == last.show_id:
+                yield "current", s.block(last)
         for s in others:
             if s.unfinished:
                 yield "unfinished", s.block()

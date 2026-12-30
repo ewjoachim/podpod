@@ -6,7 +6,7 @@
   import EpisodeRow from '../lib/EpisodeRow.svelte';
   import Icon from '../lib/Icon.svelte';
   import Link from '../lib/Link.svelte';
-  import { dismiss, reopen } from '../lib/marks.svelte';
+  import { dismiss, playNextAction, reopen } from '../lib/marks.svelte';
   import type { Action } from '../lib/MenuButton.svelte';
   import PivotPicker from '../lib/PivotPicker.svelte';
   import { fromEpisode, play, player } from '../lib/player.svelte';
@@ -67,7 +67,13 @@
     const playNow = { label: 'Play now', run: () => play(episode) };
     if (ep.status !== 'open') return [playNow, { label: 'Put back', run: () => reopen(ep.id).then(load) }];
     const limit = { label: 'Nothing older than this', run: () => patch({ oldest_at: ep.pub_date }) };
-    return [playNow, ...(ep.side === 'new' ? [] : [limit]), { label: 'Dismiss', run: () => dismiss(episode).then(load) }];
+    const playNext = playNextAction({ ...episode, subscription_id: id });
+    return [
+      playNow,
+      ...(ep.is_video || sub!.paused ? [] : [playNext]),
+      ...(ep.side === 'new' ? [] : [limit]),
+      { label: 'Dismiss', run: () => dismiss(episode).then(load) },
+    ];
   }
 
   function note(ep: Episode): string {
