@@ -133,14 +133,6 @@ def test_a_mistap_changes_nothing() -> None:
     assert w.stack() == before
 
 
-def test_age_limit_hides_old_episodes_but_not_unfinished_ones() -> None:
-    w = World(story=1)
-    w.shows["t"] = dataclasses.replace(w.shows["t"], oldest_at=PIVOT)
-    assert w.stack() == "T1 T2 S1 C1 C2 c9 h9 c8 h8 c7 h7"
-    w.play("t7")
-    assert w.stack().startswith("t7 T1 T2 S1 ")
-
-
 def test_group_plays_in_part_order_before_anything_else() -> None:
     w = World(story=1)
     for part, name in enumerate(["T5", "T3", "T7"], start=1):

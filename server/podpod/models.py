@@ -179,7 +179,6 @@ class Subscription(Base):
     feed_id: orm.Mapped[str] = orm.mapped_column(sa.ForeignKey("feed.id"), index=True)
     rank: orm.Mapped[str]  # fractional index (podpod.ranking)
     pivot_at: orm.Mapped[dt.datetime | None]  # NULL = the beginning
-    oldest_at: orm.Mapped[dt.datetime | None]  # age limit before the pivot; NULL = none
     subscribed_at: orm.Mapped[dt.datetime] = orm.mapped_column(default=db.utcnow)
     filters_json: orm.Mapped[str] = orm.mapped_column(sa.Text, default="[]")
     trim_start_s: orm.Mapped[int] = orm.mapped_column(default=0)

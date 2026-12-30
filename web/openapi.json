@@ -188,8 +188,7 @@
           "side": {
             "enum": [
               "new",
-              "old",
-              "too_old"
+              "old"
             ],
             "title": "Side",
             "type": "string"
@@ -1047,18 +1046,6 @@
             "title": "New Count",
             "type": "integer"
           },
-          "oldest_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Oldest At"
-          },
           "paused": {
             "title": "Paused",
             "type": "boolean"
@@ -1109,7 +1096,6 @@
           "feed",
           "rank",
           "pivot_at",
-          "oldest_at",
           "trim_start_s",
           "trim_end_s",
           "speed",
@@ -1122,20 +1108,8 @@
         "type": "object"
       },
       "SubscriptionPatch": {
-        "description": "Only the fields that are sent change. Null is a value for the dates and the speed.",
+        "description": "Only the fields that are sent change. Null is a value for the pivot and the speed.",
         "properties": {
-          "oldest_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Oldest At"
-          },
           "paused": {
             "anyOf": [
               {

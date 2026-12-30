@@ -76,17 +76,11 @@
     <h2 class="small muted">Episodes</h2>
     <div class="card fields">
       <label>
-        <span>New since<br /><span class="muted small">Empty: from the beginning</span></span>
+        <span>
+          New since
+          {#if !sub.pivot_at}<br /><span class="muted small">All episodes are considered “new”</span>{/if}
+        </span>
         <input type="date" value={toInput(sub.pivot_at)} onchange={(e) => patch({ pivot_at: fromInput(e) })} />
-      </label>
-      <label>
-        Hide older than
-        <input
-          type="date"
-          value={toInput(sub.oldest_at)}
-          disabled={!sub.pivot_at}
-          onchange={(e) => patch({ oldest_at: fromInput(e) })}
-        />
       </label>
     </div>
 

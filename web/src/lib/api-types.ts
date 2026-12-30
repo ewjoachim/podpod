@@ -356,7 +356,7 @@ export interface components {
              * Side
              * @enum {string}
              */
-            side: "new" | "old" | "too_old";
+            side: "new" | "old";
             /**
              * Status
              * @enum {string}
@@ -615,8 +615,6 @@ export interface components {
             id: string;
             /** New Count */
             new_count: number;
-            /** Oldest At */
-            oldest_at: string | null;
             /** Paused */
             paused: boolean;
             /** Pivot At */
@@ -637,11 +635,9 @@ export interface components {
         };
         /**
          * SubscriptionPatch
-         * @description Only the fields that are sent change. Null is a value for the dates and the speed.
+         * @description Only the fields that are sent change. Null is a value for the pivot and the speed.
          */
         SubscriptionPatch: {
-            /** Oldest At */
-            oldest_at?: string | null;
             /** Paused */
             paused?: boolean | null;
             /** Pivot At */
