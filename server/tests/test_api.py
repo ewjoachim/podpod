@@ -3,6 +3,7 @@
 import fastapi
 import httpx
 import pytest
+from authlib.integrations import starlette_client
 from podpod import settings
 from podpod.auth import sessions
 
@@ -88,6 +89,28 @@ async def test_oidc_with_a_bad_invite_stops_before_the_provider(
     assert done.status_code == 303 and done.headers["location"] == "/login?error=invite_invalid"
 
 
+async def test_unknown_provider(client: httpx.AsyncClient) -> None:
+    for path in ("/auth/login/nope", "/auth/callback/nope"):
+        assert (await client.get(path)).headers["location"] == "/login?error=unknown_provider"
+
+
+@pytest.mark.parametrize(
+    ("userinfo", "error"),
+    [
+        ({"iss": "https://idp.test", "sub": "eve"}, starlette_client.OAuthError("access_denied")),
+        ({"iss": "https://idp.test"}, None),
+        ({"sub": "eve"}, None),
+    ],
+)
+async def test_failed_oidc_login(
+    app: fastapi.FastAPI, client: httpx.AsyncClient, userinfo: dict, error: Exception | None
+) -> None:
+    app.state.oauth.client.error = error
+    done = await _oidc_login(app, client, userinfo, None)
+    assert done.headers["location"] == "/login?error=login_failed"
+    assert sessions.COOKIE_NAME not in client.cookies
+
+
 async def test_admin_api_is_admins_only(make_account) -> None:
     member = await make_account()
     for method, path in [
@@ -113,6 +136,19 @@ async def test_disabling_a_user_signs_them_out(make_account) -> None:
     out = (await admin.client.patch(f"/api/admin/users/{member.user.id}", json={"disabled": True})).json()
     assert out["disabled"] is True and out["active_sessions"] == 0
     assert (await member.client.get("/api/me")).status_code == 401
+
+
+async def test_user_can_be_enabled_again_and_made_admin(make_account) -> None:
+    admin, member = await make_account(admin=True), await make_account()
+    path = f"/api/admin/users/{member.user.id}"
+    await admin.client.patch(path, json={"disabled": True})
+    out = (await admin.client.patch(path, json={"disabled": False, "is_admin": True})).json()
+    assert out["disabled"] is False and out["is_admin"] is True
+
+
+async def test_unknown_user_cannot_be_changed(make_account) -> None:
+    admin = await make_account(admin=True)
+    assert (await admin.client.patch("/api/admin/users/nope", json={"disabled": True})).status_code == 404
 
 
 async def test_admin_cannot_change_their_own_account(make_account) -> None:
