@@ -23,6 +23,8 @@
   let expanded = $state(false);
   let moving = $state(false);
   let marked: string[] = $state([]);
+  /** One end of the episodes to mark, while choosing the other. */
+  let end: Episode | null = $state(null);
   const path = () => ({ params: { path: { subscription_id: id } } });
 
   // The server lists what plays first at the top: new ones oldest first, then the others newest first.
@@ -73,11 +75,20 @@
     await Promise.all([load(), refresh()]);
   }
 
-  /** From this episode to the latest, except the one playing. */
-  function listenedSince(ep: Episode): Promise<void> {
-    const ids = open
-      .filter((e) => Date.parse(e.pub_date) >= Date.parse(ep.pub_date) && e.id !== player.episode?.episode_id)
-      .map((e) => e.id);
+  async function markFrom(ep: Episode): Promise<void> {
+    end = ep;
+    marked = [];
+    if (hidden) await expand();
+  }
+
+  /** Everything between the two, except the episode playing. Without `other`, up to the latest. */
+  function markTo(other?: Episode): Promise<void> {
+    const a = Date.parse(end!.pub_date);
+    const b = other ? Date.parse(other.pub_date) : Infinity;
+    const between = ({ pub_date }: Episode) =>
+      Date.parse(pub_date) >= Math.min(a, b) && Date.parse(pub_date) <= Math.max(a, b);
+    end = null;
+    const ids = open.filter((ep) => between(ep) && ep.id !== player.episode?.episode_id).map((ep) => ep.id);
     return markAll(ids, 'played');
   }
 
@@ -90,7 +101,7 @@
     return [
       playNow,
       ...(ep.is_video || sub!.paused ? [] : [playNext]),
-      { label: 'Mark this and newer as played', run: () => listenedSince(ep) },
+      { label: 'Mark several as played', run: () => markFrom(ep) },
       ...(ep.side === 'new' ? [] : [limit]),
       { label: 'Dismiss', run: () => dismiss(episode).then(load) },
     ];
@@ -115,6 +126,8 @@
   <EpisodeRow
     episode={fromEpisode(ep, sub!)}
     actions={actions(ep)}
+    onpick={end ? () => markTo(ep) : undefined}
+    picked={end?.id === ep.id}
     hue={hue(id)}
     note={note(ep)}
     dashed={ep.side !== 'new'}
@@ -146,6 +159,13 @@
         <Link href="/subscriptions/{id}/settings" class="icon" label="Settings"><Icon name="settings" size={24} /></Link>
       {/if}
     </header>
+    {#if end}
+      <div class="notice row sticky" role="status">
+        <span class="grow">Now tap the last one</span>
+        <button class="link" onclick={() => markTo()}>All newer</button>
+        <button class="link" onclick={() => (end = null)}>Cancel</button>
+      </div>
+    {/if}
     {#if marked.length}
       <p class="notice row">
         <span class="grow">{marked.length} {marked.length === 1 ? 'episode' : 'episodes'} marked as played</span>
@@ -173,7 +193,7 @@
       {#each newer as ep, i (ep.id)}{@render row(ep, i === newer.length - 1)}{/each}
     </ul>
 
-    {#if done.length}
+    {#if done.length && !end}
       <details>
         <summary>Done <span class="muted small">{done.length}</span></summary>
         <ul class="line episodes">
