@@ -68,10 +68,7 @@ async def user_stack(session: deps.DB, user_id: str) -> list[tuple[str, stack.Se
             models.Subscription.user_id == user_id, models.Subscription.paused.is_(False)
         )
     )
-    shows = {
-        s.feed_id: stack.StackShow(id=s.feed_id, rank=s.rank, pivot_at=s.pivot_at, oldest_at=s.oldest_at)
-        for s in subs
-    }
+    shows = {s.feed_id: stack.StackShow(id=s.feed_id, rank=s.rank, pivot_at=s.pivot_at) for s in subs}
     rows = await session.execute(
         sa.select(
             models.Episode.id,

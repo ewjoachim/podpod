@@ -21,8 +21,7 @@ from typing import Literal
 
 STARTED_THRESHOLD_S = 30
 
-# "too_old": before the pivot and past the age limit.
-Side = Literal["new", "old", "too_old"]
+Side = Literal["new", "old"]
 Section = Literal["current", "next", "unfinished", "new", "old"]
 
 
@@ -31,7 +30,6 @@ class StackShow:
     id: str
     rank: str
     pivot_at: dt.datetime | None = None
-    oldest_at: dt.datetime | None = None
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
@@ -50,12 +48,8 @@ class StackEpisode:
     play_next_at: dt.datetime | None = None
 
 
-def side_of(pub_date: dt.datetime, pivot_at: dt.datetime | None, oldest_at: dt.datetime | None) -> Side:
-    if pivot_at is None or pub_date >= pivot_at:
-        return "new"
-    if oldest_at is not None and pub_date < oldest_at:
-        return "too_old"
-    return "old"
+def side_of(pub_date: dt.datetime, pivot_at: dt.datetime | None) -> Side:
+    return "new" if pivot_at is None or pub_date >= pivot_at else "old"
 
 
 def _age_key(e: StackEpisode) -> tuple[dt.datetime, int, int, int]:
@@ -90,7 +84,7 @@ class _Show:
         new: list[list[StackEpisode]] = []
         old: list[list[StackEpisode]] = []
         for members in groups.values():
-            sides = {side_of(e.pub_date, show.pivot_at, show.oldest_at) for e in members}
+            sides = {side_of(e.pub_date, show.pivot_at) for e in members}
             left = sorted(
                 (e for e in members if e.status is None), key=lambda e: (e.part_index or 0, _age_key(e))
             )
@@ -98,7 +92,7 @@ class _Show:
             waiting = [e for e in left if not _started(e)]
             if waiting and "new" in sides:
                 new.append(waiting)
-            elif waiting and "old" in sides:
+            elif waiting:
                 old.append(waiting)
         self.new = sorted(new, key=lambda item: min(map(_age_key, item)))
         self.old = sorted(old, key=lambda item: max(map(_age_key, item)), reverse=True)
