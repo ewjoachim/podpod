@@ -2,16 +2,15 @@
 
 import asyncio
 
+import sqlalchemy as sa
 from alembic import context
-from podpod.db import make_engine
-from podpod.models import Base
-from sqlalchemy.engine import Connection
+from podpod import db, models
 
 config = context.config
-target_metadata = Base.metadata
+target_metadata = models.Base.metadata
 
 
-def _run(connection: Connection) -> None:
+def _run(connection: sa.Connection) -> None:
     # render_as_batch: SQLite can't ALTER most things; batch mode rebuilds the table instead.
     context.configure(connection=connection, target_metadata=target_metadata, render_as_batch=True)
     with context.begin_transaction():
@@ -19,7 +18,7 @@ def _run(connection: Connection) -> None:
 
 
 async def _run_async() -> None:
-    engine = make_engine(config.attributes["database_path"])
+    engine = db.make_engine(config.attributes["database_path"])
     async with engine.connect() as connection:
         await connection.run_sync(_run)
         await connection.commit()

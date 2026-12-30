@@ -11,24 +11,19 @@ for it by serialising with writers, which is fine at this scale.
 
 import contextlib
 import datetime as dt
-from collections.abc import AsyncGenerator
-from pathlib import Path
+import pathlib
+from collections import abc
 from typing import Any
 
 import anyio
-from sqlalchemy import String, TypeDecorator, event
-from sqlalchemy.engine import Dialect
-from sqlalchemy.ext.asyncio import (
-    AsyncEngine,
-    AsyncSession,
-    async_sessionmaker,
-    create_async_engine,
-)
+import sqlalchemy as sa
+from sqlalchemy import event
+from sqlalchemy.ext import asyncio as sa_asyncio
 
 
-def make_engine(path: Path | str) -> AsyncEngine:
+def make_engine(path: pathlib.Path | str) -> sa_asyncio.AsyncEngine:
     url = "sqlite+aiosqlite:///:memory:" if str(path) == ":memory:" else f"sqlite+aiosqlite:///{path}"
-    engine = create_async_engine(url)
+    engine = sa_asyncio.create_async_engine(url)
 
     @event.listens_for(engine.sync_engine, "connect")
     def _on_connect(dbapi_connection: Any, _record: Any) -> None:
@@ -47,14 +42,16 @@ def make_engine(path: Path | str) -> AsyncEngine:
     return engine
 
 
-def make_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
-    return async_sessionmaker(engine, expire_on_commit=False)
+def make_sessionmaker(
+    engine: sa_asyncio.AsyncEngine,
+) -> sa_asyncio.async_sessionmaker[sa_asyncio.AsyncSession]:
+    return sa_asyncio.async_sessionmaker(engine, expire_on_commit=False)
 
 
 @contextlib.asynccontextmanager
 async def session_scope(
-    maker: async_sessionmaker[AsyncSession],
-) -> AsyncGenerator[AsyncSession]:
+    maker: sa_asyncio.async_sessionmaker[sa_asyncio.AsyncSession],
+) -> abc.AsyncGenerator[sa_asyncio.AsyncSession]:
     """One transaction per request: commit on success, roll back on error.
 
     Shielded from cancellation: cancelling aiosqlite in the middle of a call leaves a task that
@@ -65,13 +62,13 @@ async def session_scope(
             yield session
 
 
-class UTCDateTime(TypeDecorator[dt.datetime]):
+class UTCDateTime(sa.TypeDecorator[dt.datetime]):
     """Timezone-aware UTC datetimes stored as ISO 8601 text (sortable, readable in sqlite3)."""
 
-    impl = String(32)
+    impl = sa.String(32)
     cache_ok = True
 
-    def process_bind_param(self, value: dt.datetime | None, dialect: Dialect) -> str | None:
+    def process_bind_param(self, value: dt.datetime | None, dialect: sa.Dialect) -> str | None:
         if value is None:
             return None
         if value.tzinfo is None:
@@ -79,7 +76,7 @@ class UTCDateTime(TypeDecorator[dt.datetime]):
             raise ValueError(msg)
         return value.astimezone(dt.UTC).isoformat(timespec="microseconds")
 
-    def process_result_value(self, value: str | None, dialect: Dialect) -> dt.datetime | None:
+    def process_result_value(self, value: str | None, dialect: sa.Dialect) -> dt.datetime | None:
         return None if value is None else dt.datetime.fromisoformat(value)
 
 

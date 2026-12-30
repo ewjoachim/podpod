@@ -11,11 +11,11 @@ first). In order:
 A multi-part series counts as one item.
 """
 
+import collections
+import dataclasses
 import datetime as dt
 import itertools
-from collections import defaultdict
-from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from collections import abc
 from typing import Literal
 
 STARTED_THRESHOLD_S = 30
@@ -25,7 +25,7 @@ Side = Literal["new", "old", "too_old"]
 Section = Literal["current", "unfinished", "new", "old"]
 
 
-@dataclass(frozen=True, kw_only=True)
+@dataclasses.dataclass(frozen=True, kw_only=True)
 class StackShow:
     id: str
     rank: str
@@ -33,7 +33,7 @@ class StackShow:
     oldest_at: dt.datetime | None = None
 
 
-@dataclass(frozen=True, kw_only=True)
+@dataclasses.dataclass(frozen=True, kw_only=True)
 class StackEpisode:
     id: str
     show_id: str
@@ -76,7 +76,7 @@ class _Show:
     def __init__(self, show: StackShow, episodes: list[StackEpisode]) -> None:
         self.id = show.id
         self.rank = show.rank
-        groups: dict[str, list[StackEpisode]] = defaultdict(list)
+        groups: dict[str, list[StackEpisode]] = collections.defaultdict(list)
         for e in episodes:
             groups[e.group_key or f"single:{e.id}"].append(e)
 
@@ -101,7 +101,7 @@ class _Show:
         self.new = sorted(new, key=lambda item: min(map(_age_key, item)))
         self.old = sorted(old, key=lambda item: max(map(_age_key, item)), reverse=True)
 
-    def block(self, last_played: StackEpisode | None = None) -> Iterator[StackEpisode]:
+    def block(self, last_played: StackEpisode | None = None) -> abc.Iterator[StackEpisode]:
         """Everything that plays while I'm on this show."""
         for e in ([last_played] if last_played else []) + self.unfinished:
             if e.status is None:
@@ -110,9 +110,11 @@ class _Show:
         yield from itertools.chain.from_iterable(self.new)
 
 
-def build_stack(shows: Iterable[StackShow], episodes: Iterable[StackEpisode]) -> list[tuple[str, Section]]:
+def build_stack(
+    shows: abc.Iterable[StackShow], episodes: abc.Iterable[StackEpisode]
+) -> list[tuple[str, Section]]:
     """Episode ids in listening order, each with the reason it's there."""
-    by_show: dict[str, list[StackEpisode]] = defaultdict(list)
+    by_show: dict[str, list[StackEpisode]] = collections.defaultdict(list)
     for e in episodes:
         by_show[e.show_id].append(e)
     ranked = sorted((_Show(s, by_show[s.id]) for s in shows), key=lambda s: s.rank)
@@ -121,7 +123,7 @@ def build_stack(shows: Iterable[StackShow], episodes: Iterable[StackEpisode]) ->
     played = [e for s in ranked for e in by_show[s.id] if _started(e) and e.status != "dismissed"]
     last_played = max(played, key=_recently_played, default=None)
 
-    def sections() -> Iterator[tuple[Section, Iterable[StackEpisode]]]:
+    def sections() -> abc.Iterator[tuple[Section, abc.Iterable[StackEpisode]]]:
         others = [s for s in ranked if last_played is None or s.id != last_played.show_id]
         for s in ranked:
             if last_played is not None and s.id == last_played.show_id:

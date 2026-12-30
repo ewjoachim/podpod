@@ -7,11 +7,11 @@ A pure function over a feed's episodes. Wrongly grouping is worse than missing a
 group plays without interruption: anything ambiguous is left alone.
 """
 
+import collections
+import dataclasses
 import datetime as dt
 import re
-from collections import defaultdict
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections import abc
 
 MAX_PARTS = 20
 # Parts further apart than this belong to different runs: "Listener questions, part 7" two years
@@ -32,14 +32,14 @@ _PATTERNS = [
 _EPISODE_NUMBER = re.compile(r"^\W*(?:ep(?:isode)?\.?\s*)?\d+\s*[.:|\u2013-]\s*")
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class Part:
     series: str
     index: int
     total: int | None
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class Grouped:
     key: str
     index: int
@@ -78,7 +78,7 @@ def _continues(run: list[_Dated], item: _Dated, *, consecutive: bool) -> bool:
     return part.index not in {p.index for _, p, _ in run}
 
 
-def _runs(parts: Iterable[_Dated], *, consecutive: bool) -> list[list[_Dated]]:
+def _runs(parts: abc.Iterable[_Dated], *, consecutive: bool) -> list[list[_Dated]]:
     """Split parts into series, in publication order. Lone parts are dropped."""
     runs: list[list[_Dated]] = []
     for item in sorted(parts, key=lambda p: (p[0], p[1].index)):
@@ -89,10 +89,10 @@ def _runs(parts: Iterable[_Dated], *, consecutive: bool) -> list[list[_Dated]]:
     return [run for run in runs if len(run) > 1]
 
 
-def find_groups(episodes: Iterable[tuple[str, str, dt.datetime]]) -> dict[str, Grouped]:
+def find_groups(episodes: abc.Iterable[tuple[str, str, dt.datetime]]) -> dict[str, Grouped]:
     """From (id, title, publication date), the episodes that belong to a series."""
     left: dict[str, _Dated] = {}
-    by_series: dict[str, list[_Dated]] = defaultdict(list)
+    by_series: dict[str, list[_Dated]] = collections.defaultdict(list)
     for episode_id, title, pub_date in episodes:
         if part := parse_part(title):
             left[episode_id] = (pub_date, part, episode_id)

@@ -1,22 +1,22 @@
+import pathlib
 import sqlite3
-from pathlib import Path
 
 from alembic import command
-from podpod.migrate import alembic_config, upgrade
+from podpod import migrate
 
 NOW, THEN = "2026-12-29T12:00:00.000000+00:00", "2026-01-01T00:00:00.000000+00:00"
 
 
-def test_every_migration_can_be_undone(tmp_path: Path) -> None:
+def test_every_migration_can_be_undone(tmp_path: pathlib.Path) -> None:
     path = tmp_path / "test.db"
-    upgrade(path)
-    command.downgrade(alembic_config(path), "base")
-    upgrade(path)
+    migrate.upgrade(path)
+    command.downgrade(migrate.alembic_config(path), "base")
+    migrate.upgrade(path)
 
 
-def test_pivot_migration_keeps_subscriptions(tmp_path: Path) -> None:
+def test_pivot_migration_keeps_subscriptions(tmp_path: pathlib.Path) -> None:
     path = tmp_path / "test.db"
-    upgrade(path, "0002")
+    migrate.upgrade(path, "0002")
     with sqlite3.connect(path) as db:
         db.execute("INSERT INTO user (id, is_admin, created_at) VALUES ('u', 0, ?)", [NOW])
         for sub, mode, listen_from in [
@@ -32,12 +32,12 @@ def test_pivot_migration_keeps_subscriptions(tmp_path: Path) -> None:
                 [sub, sub, mode, listen_from, NOW, NOW],
             )
 
-    upgrade(path, "0003")
+    migrate.upgrade(path, "0003")
     with sqlite3.connect(path) as db:
         rows = db.execute("SELECT id, pivot_at, oldest_at FROM subscription")
         assert {r[0]: r[1:] for r in rows} == {"now": (THEN, None), "all": (None, None), "old": (NOW, None)}
 
-    command.downgrade(alembic_config(path), "0002")
+    command.downgrade(migrate.alembic_config(path), "0002")
     with sqlite3.connect(path) as db:
         rows = db.execute("SELECT id, mode, listen_from FROM subscription")
         assert {r[0]: r[1:] for r in rows} == {

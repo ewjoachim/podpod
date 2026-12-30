@@ -3,27 +3,23 @@
 import datetime as dt
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
-from fastapi.responses import FileResponse
-from pydantic import AwareDatetime, BaseModel, Field
-from sqlalchemy import and_, select
+import fastapi
+import fastapi.responses
+import pydantic
+import sqlalchemy as sa
 
-from podpod.audio import AudioError, media_type
-from podpod.auth.sessions import CurrentUser
-from podpod.db import session_scope, utcnow
-from podpod.deps import DB
-from podpod.models import Episode, EpisodeState, Feed, Subscription
-from podpod.stack import Section, StackEpisode, StackShow, build_stack
+from podpod import audio, db, deps, models, stack
+from podpod.auth import sessions
 
-router = APIRouter(prefix="/api", tags=["episodes"])
+router = fastapi.APIRouter(prefix="/api", tags=["episodes"])
 
 EpisodeStatus = Literal["open", "completed", "played", "dismissed"]
 
 
-class StackItem(BaseModel):
+class StackItem(pydantic.BaseModel):
     episode_id: str
     subscription_id: str
-    section: Section
+    section: stack.Section
     title: str
     show_title: str | None
     artwork_url: str | None
@@ -37,27 +33,27 @@ class StackItem(BaseModel):
     speed: float | None
 
 
-class StackOut(BaseModel):
+class StackOut(pydantic.BaseModel):
     items: list[StackItem]
     total: int
 
 
-class StateOut(BaseModel):
+class StateOut(pydantic.BaseModel):
     position_s: float
     listened_s: float
     status: EpisodeStatus
 
 
-class StatePatch(BaseModel):
+class StatePatch(pydantic.BaseModel):
     """Only the fields that are sent change. Safe to send twice, or late."""
 
-    at: AwareDatetime  # when it happened on the device
-    position_s: Annotated[float | None, Field(ge=0)] = None
-    listened_s: Annotated[float | None, Field(ge=0)] = None  # total so far, not since last time
+    at: pydantic.AwareDatetime  # when it happened on the device
+    position_s: Annotated[float | None, pydantic.Field(ge=0)] = None
+    listened_s: Annotated[float | None, pydantic.Field(ge=0)] = None  # total so far, not since last time
     status: EpisodeStatus | None = None
 
 
-def episode_status(state: EpisodeState | None) -> EpisodeStatus:
+def episode_status(state: models.EpisodeState | None) -> EpisodeStatus:
     if state is None or state.status is None:
         return "open"
     if state.status == "dismissed":
@@ -65,36 +61,43 @@ def episode_status(state: EpisodeState | None) -> EpisodeStatus:
     return "completed" if state.status_source == "completed" else "played"
 
 
-async def user_stack(db: DB, user_id: str) -> list[tuple[str, Section]]:
-    subs = await db.scalars(
-        select(Subscription).where(Subscription.user_id == user_id, Subscription.paused.is_(False))
+async def user_stack(session: deps.DB, user_id: str) -> list[tuple[str, stack.Section]]:
+    subs = await session.scalars(
+        sa.select(models.Subscription).where(
+            models.Subscription.user_id == user_id, models.Subscription.paused.is_(False)
+        )
     )
     shows = {
-        s.feed_id: StackShow(id=s.feed_id, rank=s.rank, pivot_at=s.pivot_at, oldest_at=s.oldest_at)
+        s.feed_id: stack.StackShow(id=s.feed_id, rank=s.rank, pivot_at=s.pivot_at, oldest_at=s.oldest_at)
         for s in subs
     }
-    rows = await db.execute(
-        select(
-            Episode.id,
-            Episode.feed_id,
-            Episode.pub_date,
-            Episode.feed_index,
-            Episode.itunes_episode,
-            Episode.part_index,
-            Episode.group_key,
-            EpisodeState.listened_s,
-            EpisodeState.last_played_at,
-            EpisodeState.status,
-            EpisodeState.status_source,
-            EpisodeState.status_at,
+    rows = await session.execute(
+        sa.select(
+            models.Episode.id,
+            models.Episode.feed_id,
+            models.Episode.pub_date,
+            models.Episode.feed_index,
+            models.Episode.itunes_episode,
+            models.Episode.part_index,
+            models.Episode.group_key,
+            models.EpisodeState.listened_s,
+            models.EpisodeState.last_played_at,
+            models.EpisodeState.status,
+            models.EpisodeState.status_source,
+            models.EpisodeState.status_at,
         )
-        .outerjoin(EpisodeState, and_(EpisodeState.episode_id == Episode.id, EpisodeState.user_id == user_id))
-        .where(Episode.feed_id.in_(shows), Episode.is_video.is_(False))
+        .outerjoin(
+            models.EpisodeState,
+            sa.and_(
+                models.EpisodeState.episode_id == models.Episode.id, models.EpisodeState.user_id == user_id
+            ),
+        )
+        .where(models.Episode.feed_id.in_(shows), models.Episode.is_video.is_(False))
     )
-    return build_stack(
+    return stack.build_stack(
         shows.values(),
         [
-            StackEpisode(
+            stack.StackEpisode(
                 id=r.id,
                 show_id=r.feed_id,
                 pub_date=r.pub_date,
@@ -113,15 +116,31 @@ async def user_stack(db: DB, user_id: str) -> list[tuple[str, Section]]:
 
 
 @router.get("/stack")
-async def get_stack(user: CurrentUser, db: DB, limit: Annotated[int, Query(ge=1, le=200)] = 50) -> StackOut:
-    stack = await user_stack(db, user.id)
+async def get_stack(
+    user: sessions.CurrentUser, session: deps.DB, limit: Annotated[int, fastapi.Query(ge=1, le=200)] = 50
+) -> StackOut:
+    stack = await user_stack(session, user.id)
     shown = dict(stack[:limit])
-    rows = await db.execute(
-        select(Episode, Feed.title, Feed.artwork_url, Subscription, EpisodeState)
-        .join(Feed, Feed.id == Episode.feed_id)
-        .join(Subscription, and_(Subscription.feed_id == Feed.id, Subscription.user_id == user.id))
-        .outerjoin(EpisodeState, and_(EpisodeState.episode_id == Episode.id, EpisodeState.user_id == user.id))
-        .where(Episode.id.in_(shown))
+    rows = await session.execute(
+        sa.select(
+            models.Episode,
+            models.Feed.title,
+            models.Feed.artwork_url,
+            models.Subscription,
+            models.EpisodeState,
+        )
+        .join(models.Feed, models.Feed.id == models.Episode.feed_id)
+        .join(
+            models.Subscription,
+            sa.and_(models.Subscription.feed_id == models.Feed.id, models.Subscription.user_id == user.id),
+        )
+        .outerjoin(
+            models.EpisodeState,
+            sa.and_(
+                models.EpisodeState.episode_id == models.Episode.id, models.EpisodeState.user_id == user.id
+            ),
+        )
+        .where(models.Episode.id.in_(shown))
     )
     items = {
         episode.id: StackItem(
@@ -145,26 +164,28 @@ async def get_stack(user: CurrentUser, db: DB, limit: Annotated[int, Query(ge=1,
     return StackOut(items=[items[i] for i in shown], total=len(stack))
 
 
-async def require_episode(db: DB, user_id: str, episode_id: str) -> Episode:
+async def require_episode(session: deps.DB, user_id: str, episode_id: str) -> models.Episode:
     """The episode, if it belongs to a podcast the user subscribes to."""
-    episode = await db.scalar(
-        select(Episode)
-        .join(Subscription, Subscription.feed_id == Episode.feed_id)
-        .where(Episode.id == episode_id, Subscription.user_id == user_id)
+    episode = await session.scalar(
+        sa.select(models.Episode)
+        .join(models.Subscription, models.Subscription.feed_id == models.Episode.feed_id)
+        .where(models.Episode.id == episode_id, models.Subscription.user_id == user_id)
     )
     if episode is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such episode")
+        raise fastapi.HTTPException(fastapi.status.HTTP_404_NOT_FOUND, "no such episode")
     return episode
 
 
 @router.patch("/episodes/{episode_id}/state")
-async def update_state(episode_id: str, patch: StatePatch, user: CurrentUser, db: DB) -> StateOut:
-    await require_episode(db, user.id, episode_id)
-    state = await db.get(EpisodeState, (user.id, episode_id))
+async def update_state(
+    episode_id: str, patch: StatePatch, user: sessions.CurrentUser, session: deps.DB
+) -> StateOut:
+    await require_episode(session, user.id, episode_id)
+    state = await session.get(models.EpisodeState, (user.id, episode_id))
     if state is None:
-        state = EpisodeState(user_id=user.id, episode_id=episode_id, position_s=0, listened_s=0)
-        db.add(state)
-    at = min(patch.at, utcnow())  # a device whose clock is ahead must not win forever
+        state = models.EpisodeState(user_id=user.id, episode_id=episode_id, position_s=0, listened_s=0)
+        session.add(state)
+    at = min(patch.at, db.utcnow())  # a device whose clock is ahead must not win forever
 
     if patch.position_s is not None and (state.position_at is None or at >= state.position_at):
         state.position_s, state.position_at = patch.position_s, at
@@ -181,19 +202,21 @@ async def update_state(episode_id: str, patch: StatePatch, user: CurrentUser, db
             None if patch.status == "open" else "completed" if patch.status == "completed" else "manual"
         )
         state.status_at = at
-    await db.flush()
+    await session.flush()
     return StateOut(position_s=state.position_s, listened_s=state.listened_s, status=episode_status(state))
 
 
-@router.get("/episodes/{episode_id}/audio", response_class=FileResponse)
-async def get_audio(episode_id: str, user: CurrentUser, request: Request) -> FileResponse:
+@router.get("/episodes/{episode_id}/audio", response_class=fastapi.responses.FileResponse)
+async def get_audio(
+    episode_id: str, user: sessions.CurrentUser, request: fastapi.Request
+) -> fastapi.responses.FileResponse:
     """The server's copy. If it isn't there yet, the answer waits for the download."""
-    async with session_scope(request.app.state.sessionmaker) as db:
-        episode = await require_episode(db, user.id, episode_id)
+    async with db.session_scope(request.app.state.sessionmaker) as session:
+        episode = await require_episode(session, user.id, episode_id)
     try:
         path = await request.app.state.audio.ensure(episode_id)
-    except AudioError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
-    return FileResponse(
-        path, media_type=media_type(episode), headers={"Cache-Control": "private, max-age=3600"}
+    except audio.AudioError as exc:
+        raise fastapi.HTTPException(fastapi.status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    return fastapi.responses.FileResponse(
+        path, media_type=audio.media_type(episode), headers={"Cache-Control": "private, max-age=3600"}
     )

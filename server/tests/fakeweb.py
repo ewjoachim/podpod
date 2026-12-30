@@ -6,21 +6,21 @@ redirects, conditional GET) runs for real.
 """
 
 import asyncio
-from collections.abc import Iterable
-from dataclasses import dataclass, field
+import dataclasses
+from collections import abc
 from typing import Self
 
 import httpcore
-from podpod.net.guard import GuardedNetworkBackend
+from podpod.net import guard
 
 FAKE_PUBLIC_IP = "93.184.216.34"
 
 
-@dataclass
+@dataclasses.dataclass
 class Route:
     status: int = 200
     body: bytes = b""
-    headers: dict[str, str] = field(default_factory=dict)
+    headers: dict[str, str] = dataclasses.field(default_factory=dict)
 
 
 class FakeWeb:
@@ -78,7 +78,7 @@ class _Route(httpcore.AsyncNetworkBackend):
         port: int,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
         local_address: str | None = None,
-        socket_options: Iterable[httpcore.SOCKET_OPTION] | None = None,
+        socket_options: abc.Iterable[httpcore.SOCKET_OPTION] | None = None,
     ) -> httpcore.AsyncNetworkStream:
         self.connected_to.append(host)
         if host == FAKE_PUBLIC_IP:
@@ -86,7 +86,7 @@ class _Route(httpcore.AsyncNetworkBackend):
         return await self.real.connect_tcp(host, port, timeout, local_address, socket_options)
 
 
-class FakeWebBackend(GuardedNetworkBackend):
+class FakeWebBackend(guard.GuardedNetworkBackend):
     def __init__(self, port: int) -> None:
         self.route = _Route(port)
         super().__init__(self.route)

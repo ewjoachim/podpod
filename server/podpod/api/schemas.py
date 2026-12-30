@@ -2,16 +2,16 @@
 
 import datetime as dt
 
-from pydantic import BaseModel
+import pydantic
 
 
-class UserRef(BaseModel):
+class UserRef(pydantic.BaseModel):
     id: str
     display_name: str | None
     email: str | None
 
 
-class IdentityOut(BaseModel):
+class IdentityOut(pydantic.BaseModel):
     issuer: str
     email: str | None
     email_verified: bool

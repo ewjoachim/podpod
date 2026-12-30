@@ -1,10 +1,10 @@
 """Fetching feeds through the SSRF guard, with conditional GET and permanent-redirect tracking."""
 
-from dataclasses import dataclass
+import dataclasses
 
 import httpx
 
-from podpod.net.guard import ResponseTooLargeError, read_limited
+from podpod.net import guard
 
 MAX_FEED_BYTES = 20 * 1024 * 1024
 PERMANENT = frozenset({301, 308})
@@ -14,12 +14,12 @@ class FeedFetchError(Exception):
     pass
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class NotModified:
     pass
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class Fetched:
     body: bytes
     etag: str | None
@@ -43,7 +43,7 @@ async def fetch_feed(
             if response.status_code >= 400:
                 msg = f"HTTP {response.status_code}"
                 raise FeedFetchError(msg)
-            body = await read_limited(response, MAX_FEED_BYTES)
+            body = await guard.read_limited(response, MAX_FEED_BYTES)
             moved = bool(response.history) and all(r.status_code in PERMANENT for r in response.history)
             return Fetched(
                 body=body,
@@ -51,7 +51,7 @@ async def fetch_feed(
                 last_modified=response.headers.get("last-modified"),
                 moved_to=str(response.url) if moved else None,
             )
-    except ResponseTooLargeError as exc:
+    except guard.ResponseTooLargeError as exc:
         msg = f"feed too large ({exc})"
         raise FeedFetchError(msg) from exc
     except httpx.HTTPError as exc:

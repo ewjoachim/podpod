@@ -1,31 +1,34 @@
 """Episode state and the stack, through the API."""
 
 import datetime as dt
-from collections.abc import AsyncIterator
+from collections import abc
 
+import fastapi
 import httpx
 import pytest
-from fastapi import FastAPI
-from podpod.net.guard import make_client
+from podpod.net import guard
 
-from .fakeweb import FakeWeb
-from .feeds import day, item, rss
+from . import fakeweb, feeds
 
 pytestmark = pytest.mark.anyio
 
 
 @pytest.fixture
-async def web(app: FastAPI) -> AsyncIterator[FakeWeb]:
-    async with FakeWeb() as fake:
+async def web(app: fastapi.FastAPI) -> abc.AsyncIterator[fakeweb.FakeWeb]:
+    async with fakeweb.FakeWeb() as fake:
         await app.state.http.aclose()
-        app.state.http = make_client(fake.backend())
+        app.state.http = guard.make_client(fake.backend())
         for show in "ab":
             episodes = [
-                item(f"{show}{n}", guid=f"{show}{n}", date=day(n), url=f"http://cdn.test/{show}{n}.mp3")
+                feeds.item(
+                    f"{show}{n}", guid=f"{show}{n}", date=feeds.day(n), url=f"http://cdn.test/{show}{n}.mp3"
+                )
                 for n in (3, 2, 1)
             ]
-            video = item(f"{show}v", guid="v", date=day(4), url="http://cdn.test/v.mp4", mime="video/mp4")
-            fake.add(f"http://{show}.test/feed.xml", rss(video, *episodes, title=f"Show {show}"))
+            video = feeds.item(
+                f"{show}v", guid="v", date=feeds.day(4), url="http://cdn.test/v.mp4", mime="video/mp4"
+            )
+            fake.add(f"http://{show}.test/feed.xml", feeds.rss(video, *episodes, title=f"Show {show}"))
         yield fake
 
 
@@ -57,7 +60,7 @@ class Listener:
 
 
 @pytest.fixture
-async def me(make_account, web: FakeWeb) -> Listener:
+async def me(make_account, web: fakeweb.FakeWeb) -> Listener:
     listener = Listener((await make_account()).client)
     listener.a, listener.b = await listener.subscribe("a"), await listener.subscribe("b")
     await listener.stack()
@@ -128,17 +131,22 @@ async def test_limit(me: Listener) -> None:
     assert len(out["items"]) == 2 and out["total"] == 6
 
 
-async def test_series_play_together(me: Listener, web: FakeWeb) -> None:
+async def test_series_play_together(me: Listener, web: fakeweb.FakeWeb) -> None:
     episodes = [("Rome 1/2", 1), ("Oslo", 2), ("Rome 2/2", 3)]
     web.add(
         "http://c.test/feed.xml",
-        rss(*(item(t, guid=t, date=day(n), url=f"http://cdn.test/c{n}.mp3") for t, n in reversed(episodes))),
+        feeds.rss(
+            *(
+                feeds.item(t, guid=t, date=feeds.day(n), url=f"http://cdn.test/c{n}.mp3")
+                for t, n in reversed(episodes)
+            )
+        ),
     )
     await me.subscribe("c")
     assert (await me.stack())[-3:] == ["Rome 1/2", "Rome 2/2", "Oslo"]
 
 
-async def test_search(me: Listener, web: FakeWeb, app: FastAPI) -> None:
+async def test_search(me: Listener, web: fakeweb.FakeWeb, app: fastapi.FastAPI) -> None:
     class Directory:
         async def get(self, url: str, params: dict[str, str]) -> httpx.Response:
             self.params = params

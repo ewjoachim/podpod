@@ -95,6 +95,60 @@ fixable = ["ALL"]
 unfixable = ["print"]
 extend-ignore = ["line-too-long"]
 
+[tool.ruff.lint.flake8-import-conventions]
+# Import modules, not objects from them (except from typing). Add new modules here.
+banned-from = [
+    "alembic.config",
+    "asgi_lifespan",
+    "authlib.integrations.starlette_client",
+    "collections.abc",
+    "dataclasses",
+    "email.utils",
+    "fastapi",
+    "fastapi.responses",
+    "pathlib",
+    "pydantic",
+    "pydantic_settings",
+    "sqlalchemy.engine",
+    "sqlalchemy.ext.asyncio",
+    "sqlalchemy.orm",
+    "starlette.exceptions",
+    "starlette.middleware.sessions",
+    "starlette.requests",
+    "starlette.responses",
+    "starlette.staticfiles",
+    "starlette.types",
+    "urllib.parse",
+    "podpod.api.admin",
+    "podpod.api.episodes",
+    "podpod.api.me",
+    "podpod.api.schemas",
+    "podpod.api.search",
+    "podpod.api.subscriptions",
+    "podpod.audio",
+    "podpod.auth.invites",
+    "podpod.auth.login",
+    "podpod.auth.routes",
+    "podpod.auth.sessions",
+    "podpod.auth.tokens",
+    "podpod.cli",
+    "podpod.db",
+    "podpod.deps",
+    "podpod.feeds.fetch",
+    "podpod.feeds.groups",
+    "podpod.feeds.parse",
+    "podpod.feeds.refresh",
+    "podpod.jobs",
+    "podpod.main",
+    "podpod.migrate",
+    "podpod.models",
+    "podpod.net.guard",
+    "podpod.ranking",
+    "podpod.settings",
+    "podpod.stack",
+    "podpod.web",
+]
+
 [tool.ruff.lint.per-file-ignores]
 "server/tests/**" = ["assert", "hardcoded-password-string", "hardcoded-password-argument", "suspicious-non-cryptographic-random-usage", "magic-value-comparison", "private-member-access"]
 "server/podpod/migrations/**" = ["invalid-module-name"]

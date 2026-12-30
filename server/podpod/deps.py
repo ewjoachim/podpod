@@ -1,25 +1,24 @@
 """Request-scoped dependencies: settings, database session."""
 
-from collections.abc import AsyncIterator
+from collections import abc
 from typing import Annotated
 
-from fastapi import Depends, Request
-from sqlalchemy.ext.asyncio import AsyncSession
+import fastapi
+from sqlalchemy.ext import asyncio as sa_asyncio
 
-from podpod.db import session_scope
-from podpod.settings import Settings
+from podpod import db, settings
 
 
-def get_settings(request: Request) -> Settings:
+def get_settings(request: fastapi.Request) -> settings.Settings:
     return request.app.state.settings
 
 
-async def get_db(request: Request) -> AsyncIterator[AsyncSession]:
-    async with session_scope(request.app.state.sessionmaker) as session:
+async def get_db(request: fastapi.Request) -> abc.AsyncIterator[sa_asyncio.AsyncSession]:
+    async with db.session_scope(request.app.state.sessionmaker) as session:
         # FastAPI runs yield-dependencies to completion (it calls aclose()), so the
         # transaction commits or rolls back deterministically.
         yield session  # ruff: ignore[yield-in-context-manager-in-async-generator]
 
 
-SettingsDep = Annotated[Settings, Depends(get_settings)]
-DB = Annotated[AsyncSession, Depends(get_db)]
+SettingsDep = Annotated[settings.Settings, fastapi.Depends(get_settings)]
+DB = Annotated[sa_asyncio.AsyncSession, fastapi.Depends(get_db)]

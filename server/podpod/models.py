@@ -7,18 +7,18 @@ forgotten eager load fail loudly). Ids are UUIDv7 strings (time-sortable).
 import datetime as dt
 import uuid
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, MetaData, String, Text, UniqueConstraint
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+import sqlalchemy as sa
+from sqlalchemy import orm
 
-from podpod.db import UTCDateTime, utcnow
+from podpod import db
 
 
 def new_id() -> str:
     return str(uuid.uuid7())
 
 
-class Base(DeclarativeBase):
-    metadata = MetaData(
+class Base(orm.DeclarativeBase):
+    metadata = sa.MetaData(
         naming_convention={
             "ix": "ix_%(column_0_label)s",
             "uq": "uq_%(table_name)s_%(column_0_name)s",
@@ -27,46 +27,46 @@ class Base(DeclarativeBase):
             "pk": "pk_%(table_name)s",
         }
     )
-    type_annotation_map = {dt.datetime: UTCDateTime(), str: String(), bool: Boolean()}  # ruff: ignore[mutable-class-default]
+    type_annotation_map = {dt.datetime: db.UTCDateTime(), str: sa.String(), bool: sa.Boolean()}  # ruff: ignore[mutable-class-default]
 
 
 class User(Base):
     __tablename__ = "user"
 
-    id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
-    display_name: Mapped[str | None]
-    email: Mapped[str | None]  # last seen from the provider; display only
-    is_admin: Mapped[bool] = mapped_column(default=False)
-    disabled_at: Mapped[dt.datetime | None]
-    invited_by_id: Mapped[str | None] = mapped_column(ForeignKey("user.id", ondelete="SET NULL"))
-    created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
-    last_seen_at: Mapped[dt.datetime | None]
+    id: orm.Mapped[str] = orm.mapped_column(primary_key=True, default=new_id)
+    display_name: orm.Mapped[str | None]
+    email: orm.Mapped[str | None]  # last seen from the provider; display only
+    is_admin: orm.Mapped[bool] = orm.mapped_column(default=False)
+    disabled_at: orm.Mapped[dt.datetime | None]
+    invited_by_id: orm.Mapped[str | None] = orm.mapped_column(sa.ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: orm.Mapped[dt.datetime] = orm.mapped_column(default=db.utcnow)
+    last_seen_at: orm.Mapped[dt.datetime | None]
 
-    identities: Mapped[list[Identity]] = relationship(
+    identities: orm.Mapped[list[Identity]] = orm.relationship(
         back_populates="user",
         lazy="raise",
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
-    invited_by: Mapped[User | None] = relationship(remote_side="User.id", lazy="raise")
+    invited_by: orm.Mapped[User | None] = orm.relationship(remote_side="User.id", lazy="raise")
 
 
 class Identity(Base):
     """An OIDC account linked to a user. (issuer, subject) is the identity; email is not."""
 
     __tablename__ = "identity"
-    __table_args__ = (UniqueConstraint("issuer", "subject"),)
+    __table_args__ = (sa.UniqueConstraint("issuer", "subject"),)
 
-    id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
-    user_id: Mapped[str] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), index=True)
-    issuer: Mapped[str]
-    subject: Mapped[str]
-    email: Mapped[str | None]
-    email_verified: Mapped[bool] = mapped_column(default=False)
-    created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
-    last_login_at: Mapped[dt.datetime | None]
+    id: orm.Mapped[str] = orm.mapped_column(primary_key=True, default=new_id)
+    user_id: orm.Mapped[str] = orm.mapped_column(sa.ForeignKey("user.id", ondelete="CASCADE"), index=True)
+    issuer: orm.Mapped[str]
+    subject: orm.Mapped[str]
+    email: orm.Mapped[str | None]
+    email_verified: orm.Mapped[bool] = orm.mapped_column(default=False)
+    created_at: orm.Mapped[dt.datetime] = orm.mapped_column(default=db.utcnow)
+    last_login_at: orm.Mapped[dt.datetime | None]
 
-    user: Mapped[User] = relationship(back_populates="identities", lazy="raise")
+    user: orm.Mapped[User] = orm.relationship(back_populates="identities", lazy="raise")
 
 
 class AuthSession(Base):
@@ -74,14 +74,14 @@ class AuthSession(Base):
 
     __tablename__ = "session"
 
-    token_hash: Mapped[str] = mapped_column(primary_key=True)
-    user_id: Mapped[str] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), index=True)
-    created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
-    last_used_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
-    expires_at: Mapped[dt.datetime]
-    user_agent: Mapped[str | None] = mapped_column(Text)
+    token_hash: orm.Mapped[str] = orm.mapped_column(primary_key=True)
+    user_id: orm.Mapped[str] = orm.mapped_column(sa.ForeignKey("user.id", ondelete="CASCADE"), index=True)
+    created_at: orm.Mapped[dt.datetime] = orm.mapped_column(default=db.utcnow)
+    last_used_at: orm.Mapped[dt.datetime] = orm.mapped_column(default=db.utcnow)
+    expires_at: orm.Mapped[dt.datetime]
+    user_agent: orm.Mapped[str | None] = orm.mapped_column(sa.Text)
 
-    user: Mapped[User] = relationship(lazy="raise")
+    user: orm.Mapped[User] = orm.relationship(lazy="raise")
 
 
 class Invite(Base):
@@ -89,19 +89,19 @@ class Invite(Base):
 
     __tablename__ = "invite"
 
-    id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
-    token_hash: Mapped[str] = mapped_column(unique=True)
-    grants_admin: Mapped[bool] = mapped_column(default=False)
-    note: Mapped[str | None] = mapped_column(Text)
-    created_by_id: Mapped[str | None] = mapped_column(ForeignKey("user.id", ondelete="SET NULL"))
-    created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
-    expires_at: Mapped[dt.datetime]
-    used_at: Mapped[dt.datetime | None]
-    used_by_id: Mapped[str | None] = mapped_column(ForeignKey("user.id", ondelete="SET NULL"))
-    revoked_at: Mapped[dt.datetime | None]
+    id: orm.Mapped[str] = orm.mapped_column(primary_key=True, default=new_id)
+    token_hash: orm.Mapped[str] = orm.mapped_column(unique=True)
+    grants_admin: orm.Mapped[bool] = orm.mapped_column(default=False)
+    note: orm.Mapped[str | None] = orm.mapped_column(sa.Text)
+    created_by_id: orm.Mapped[str | None] = orm.mapped_column(sa.ForeignKey("user.id", ondelete="SET NULL"))
+    created_at: orm.Mapped[dt.datetime] = orm.mapped_column(default=db.utcnow)
+    expires_at: orm.Mapped[dt.datetime]
+    used_at: orm.Mapped[dt.datetime | None]
+    used_by_id: orm.Mapped[str | None] = orm.mapped_column(sa.ForeignKey("user.id", ondelete="SET NULL"))
+    revoked_at: orm.Mapped[dt.datetime | None]
 
-    created_by: Mapped[User | None] = relationship(foreign_keys=[created_by_id], lazy="raise")
-    used_by: Mapped[User | None] = relationship(foreign_keys=[used_by_id], lazy="raise")
+    created_by: orm.Mapped[User | None] = orm.relationship(foreign_keys=[created_by_id], lazy="raise")
+    used_by: orm.Mapped[User | None] = orm.relationship(foreign_keys=[used_by_id], lazy="raise")
 
     def status(self, now: dt.datetime) -> str:
         if self.used_at is not None:
@@ -119,52 +119,52 @@ class Invite(Base):
 class Feed(Base):
     __tablename__ = "feed"
 
-    id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
-    url: Mapped[str] = mapped_column(unique=True)  # updated on permanent redirect
-    etag: Mapped[str | None]
-    last_modified: Mapped[str | None]
-    fetched_at: Mapped[dt.datetime | None]  # last attempt, successful or not
-    last_success_at: Mapped[dt.datetime | None]
-    last_error: Mapped[str | None] = mapped_column(Text)
-    title: Mapped[str | None]
-    author: Mapped[str | None]
-    artwork_url: Mapped[str | None]
-    link: Mapped[str | None]
-    description: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+    id: orm.Mapped[str] = orm.mapped_column(primary_key=True, default=new_id)
+    url: orm.Mapped[str] = orm.mapped_column(unique=True)  # updated on permanent redirect
+    etag: orm.Mapped[str | None]
+    last_modified: orm.Mapped[str | None]
+    fetched_at: orm.Mapped[dt.datetime | None]  # last attempt, successful or not
+    last_success_at: orm.Mapped[dt.datetime | None]
+    last_error: orm.Mapped[str | None] = orm.mapped_column(sa.Text)
+    title: orm.Mapped[str | None]
+    author: orm.Mapped[str | None]
+    artwork_url: orm.Mapped[str | None]
+    link: orm.Mapped[str | None]
+    description: orm.Mapped[str | None] = orm.mapped_column(sa.Text)
+    created_at: orm.Mapped[dt.datetime] = orm.mapped_column(default=db.utcnow)
 
 
 class Episode(Base):
     __tablename__ = "episode"
     __table_args__ = (
-        UniqueConstraint("feed_id", "guid_hash"),
-        Index("ix_episode_backlog", "feed_id", "pub_date"),
+        sa.UniqueConstraint("feed_id", "guid_hash"),
+        sa.Index("ix_episode_backlog", "feed_id", "pub_date"),
     )
 
-    id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
-    feed_id: Mapped[str] = mapped_column(ForeignKey("feed.id", ondelete="CASCADE"))
-    guid_hash: Mapped[str]  # see podpod.feeds.parse.episode_identity
-    guid: Mapped[str | None]
-    title: Mapped[str]
-    pub_date: Mapped[dt.datetime]
-    duration_s: Mapped[int | None]  # from the feed; corrected from the file once known
-    enclosure_url: Mapped[str]
-    enclosure_type: Mapped[str | None]
-    enclosure_length: Mapped[int | None]
-    is_video: Mapped[bool] = mapped_column(default=False)
-    itunes_episode: Mapped[int | None]
-    itunes_season: Mapped[int | None]
-    episode_type: Mapped[str | None]  # full | trailer | bonus
-    feed_index: Mapped[int]  # position in the feed document at last fetch (0 = first)
-    part_index: Mapped[int | None]  # "2" of "2/4", filled by feeds.groups
-    part_total: Mapped[int | None]
-    group_key: Mapped[str | None]
-    link: Mapped[str | None]
-    description: Mapped[str | None] = mapped_column(Text)
-    first_seen_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
-    gone_from_feed_at: Mapped[dt.datetime | None]  # feeds prune old items; we keep them
+    id: orm.Mapped[str] = orm.mapped_column(primary_key=True, default=new_id)
+    feed_id: orm.Mapped[str] = orm.mapped_column(sa.ForeignKey("feed.id", ondelete="CASCADE"))
+    guid_hash: orm.Mapped[str]  # see podpod.feeds.parse.episode_identity
+    guid: orm.Mapped[str | None]
+    title: orm.Mapped[str]
+    pub_date: orm.Mapped[dt.datetime]
+    duration_s: orm.Mapped[int | None]  # from the feed; corrected from the file once known
+    enclosure_url: orm.Mapped[str]
+    enclosure_type: orm.Mapped[str | None]
+    enclosure_length: orm.Mapped[int | None]
+    is_video: orm.Mapped[bool] = orm.mapped_column(default=False)
+    itunes_episode: orm.Mapped[int | None]
+    itunes_season: orm.Mapped[int | None]
+    episode_type: orm.Mapped[str | None]  # full | trailer | bonus
+    feed_index: orm.Mapped[int]  # position in the feed document at last fetch (0 = first)
+    part_index: orm.Mapped[int | None]  # "2" of "2/4", filled by feeds.groups
+    part_total: orm.Mapped[int | None]
+    group_key: orm.Mapped[str | None]
+    link: orm.Mapped[str | None]
+    description: orm.Mapped[str | None] = orm.mapped_column(sa.Text)
+    first_seen_at: orm.Mapped[dt.datetime] = orm.mapped_column(default=db.utcnow)
+    gone_from_feed_at: orm.Mapped[dt.datetime | None]  # feeds prune old items; we keep them
 
-    feed: Mapped[Feed] = relationship(lazy="raise")
+    feed: orm.Mapped[Feed] = orm.relationship(lazy="raise")
 
 
 # --- Per-user state ------------------------------------------------------------------------
@@ -172,24 +172,24 @@ class Episode(Base):
 
 class Subscription(Base):
     __tablename__ = "subscription"
-    __table_args__ = (UniqueConstraint("user_id", "feed_id"),)
+    __table_args__ = (sa.UniqueConstraint("user_id", "feed_id"),)
 
-    id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
-    user_id: Mapped[str] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), index=True)
-    feed_id: Mapped[str] = mapped_column(ForeignKey("feed.id"), index=True)
-    rank: Mapped[str]  # fractional index (podpod.ranking)
-    pivot_at: Mapped[dt.datetime | None]  # NULL = the beginning
-    oldest_at: Mapped[dt.datetime | None]  # age limit before the pivot; NULL = none
-    subscribed_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
-    filters_json: Mapped[str] = mapped_column(Text, default="[]")
-    trim_start_s: Mapped[int] = mapped_column(default=0)
-    trim_end_s: Mapped[int] = mapped_column(default=0)
-    speed: Mapped[float | None]
-    hold_incomplete_groups: Mapped[bool] = mapped_column(default=False)
-    paused: Mapped[bool] = mapped_column(default=False)
-    updated_at: Mapped[dt.datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+    id: orm.Mapped[str] = orm.mapped_column(primary_key=True, default=new_id)
+    user_id: orm.Mapped[str] = orm.mapped_column(sa.ForeignKey("user.id", ondelete="CASCADE"), index=True)
+    feed_id: orm.Mapped[str] = orm.mapped_column(sa.ForeignKey("feed.id"), index=True)
+    rank: orm.Mapped[str]  # fractional index (podpod.ranking)
+    pivot_at: orm.Mapped[dt.datetime | None]  # NULL = the beginning
+    oldest_at: orm.Mapped[dt.datetime | None]  # age limit before the pivot; NULL = none
+    subscribed_at: orm.Mapped[dt.datetime] = orm.mapped_column(default=db.utcnow)
+    filters_json: orm.Mapped[str] = orm.mapped_column(sa.Text, default="[]")
+    trim_start_s: orm.Mapped[int] = orm.mapped_column(default=0)
+    trim_end_s: orm.Mapped[int] = orm.mapped_column(default=0)
+    speed: orm.Mapped[float | None]
+    hold_incomplete_groups: orm.Mapped[bool] = orm.mapped_column(default=False)
+    paused: orm.Mapped[bool] = orm.mapped_column(default=False)
+    updated_at: orm.Mapped[dt.datetime] = orm.mapped_column(default=db.utcnow, onupdate=db.utcnow)
 
-    feed: Mapped[Feed] = relationship(lazy="raise")
+    feed: orm.Mapped[Feed] = orm.relationship(lazy="raise")
 
 
 class EpisodeState(Base):
@@ -197,19 +197,21 @@ class EpisodeState(Base):
 
     __tablename__ = "episode_state"
     __table_args__ = (
-        CheckConstraint("status IN ('played', 'dismissed')", name="status"),
-        CheckConstraint("status_source IN ('completed', 'manual')", name="status_source"),
+        sa.CheckConstraint("status IN ('played', 'dismissed')", name="status"),
+        sa.CheckConstraint("status_source IN ('completed', 'manual')", name="status_source"),
     )
 
-    user_id: Mapped[str] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), primary_key=True)
-    episode_id: Mapped[str] = mapped_column(
-        ForeignKey("episode.id", ondelete="CASCADE"), primary_key=True, index=True
+    user_id: orm.Mapped[str] = orm.mapped_column(
+        sa.ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    episode_id: orm.Mapped[str] = orm.mapped_column(
+        sa.ForeignKey("episode.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     # position_at and status_at are when it happened on the device: the latest wins.
-    position_s: Mapped[float] = mapped_column(default=0)
-    position_at: Mapped[dt.datetime | None]
-    listened_s: Mapped[float] = mapped_column(default=0)
-    last_played_at: Mapped[dt.datetime | None]
-    status: Mapped[str | None]  # NULL = open
-    status_source: Mapped[str | None]
-    status_at: Mapped[dt.datetime | None]
+    position_s: orm.Mapped[float] = orm.mapped_column(default=0)
+    position_at: orm.Mapped[dt.datetime | None]
+    listened_s: orm.Mapped[float] = orm.mapped_column(default=0)
+    last_played_at: orm.Mapped[dt.datetime | None]
+    status: orm.Mapped[str | None]  # NULL = open
+    status_source: orm.Mapped[str | None]
+    status_at: orm.Mapped[dt.datetime | None]

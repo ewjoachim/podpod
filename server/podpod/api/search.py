@@ -2,16 +2,16 @@
 
 from typing import Annotated
 
+import fastapi
 import httpx
-from fastapi import APIRouter, HTTPException, Query, Request, status
-from pydantic import BaseModel
+import pydantic
 
-from podpod.auth.sessions import CurrentUser
+from podpod.auth import sessions
 
-router = APIRouter(prefix="/api/search", tags=["search"])
+router = fastapi.APIRouter(prefix="/api/search", tags=["search"])
 
 
-class SearchResult(BaseModel):
+class SearchResult(pydantic.BaseModel):
     title: str
     author: str | None
     artwork_url: str | None
@@ -20,10 +20,10 @@ class SearchResult(BaseModel):
 
 @router.get("")
 async def search(
-    _user: CurrentUser,
-    request: Request,
-    q: Annotated[str, Query(min_length=2, max_length=200)],
-    country: Annotated[str, Query(pattern="^[A-Z]{2}$")] = "US",
+    _user: sessions.CurrentUser,
+    request: fastapi.Request,
+    q: Annotated[str, fastapi.Query(min_length=2, max_length=200)],
+    country: Annotated[str, fastapi.Query(pattern="^[A-Z]{2}$")] = "US",
 ) -> list[SearchResult]:
     """Shows without a public feed (Apple-only ones) are left out: nothing can be done with them."""
     params = {"media": "podcast", "term": q, "country": country, "limit": "25"}
@@ -32,7 +32,9 @@ async def search(
         response.raise_for_status()
         results = response.json()["results"]
     except (httpx.HTTPError, ValueError, KeyError) as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Search isn't available right now.") from exc
+        raise fastapi.HTTPException(
+            fastapi.status.HTTP_502_BAD_GATEWAY, "Search isn't available right now."
+        ) from exc
     return [
         SearchResult(
             title=r.get("collectionName") or r["feedUrl"],

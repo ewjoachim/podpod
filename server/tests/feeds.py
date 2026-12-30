@@ -1,7 +1,7 @@
 """Builders for test feeds (RSS 2.0 + iTunes namespace)."""
 
 import datetime as dt
-from email.utils import format_datetime
+import email.utils
 
 
 def item(
@@ -18,7 +18,7 @@ def item(
     if guid is not None:
         parts.append(f"<guid isPermaLink='false'>{guid}</guid>")
     if date is not None:
-        parts.append(f"<pubDate>{format_datetime(date)}</pubDate>")
+        parts.append(f"<pubDate>{email.utils.format_datetime(date)}</pubDate>")
     if url is not None:
         parts.append(f'<enclosure url="{url}" type="{mime}" length="1234"/>')
     if duration is not None:
