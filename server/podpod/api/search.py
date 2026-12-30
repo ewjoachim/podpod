@@ -1,6 +1,6 @@
 """Podcast search, through Apple's public directory."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
 import fastapi
 import httpx
@@ -18,6 +18,12 @@ class SearchResult(pydantic.BaseModel):
     feed_url: str
 
 
+async def _search_apple(client: httpx.AsyncClient, params: dict[str, str]) -> list[dict[str, Any]]:
+    response = await client.get("https://itunes.apple.com/search", params=params)
+    response.raise_for_status()
+    return response.json()["results"]
+
+
 @router.get("")
 async def search(
     _user: sessions.CurrentUser,
@@ -28,9 +34,7 @@ async def search(
     """Shows without a public feed (Apple-only ones) are left out: nothing can be done with them."""
     params = {"media": "podcast", "term": q, "country": country, "limit": "25"}
     try:
-        response = await request.app.state.http.get("https://itunes.apple.com/search", params=params)
-        response.raise_for_status()
-        results = response.json()["results"]
+        results = await _search_apple(request.app.state.http, params)
     except (httpx.HTTPError, ValueError, KeyError) as exc:
         raise fastapi.HTTPException(
             fastapi.status.HTTP_502_BAD_GATEWAY, "Search isn't available right now."

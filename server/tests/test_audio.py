@@ -1,11 +1,9 @@
 import asyncio
-import collections.abc
 import os
 
 import fastapi
 import pytest
 from podpod import audio, jobs
-from podpod.net import guard
 
 from . import conftest, fakeweb, feeds
 
@@ -15,27 +13,21 @@ SOUND = bytes(range(256)) * 40
 
 
 @pytest.fixture
-async def web(app: fastapi.FastAPI) -> collections.abc.AsyncIterator[fakeweb.FakeWeb]:
-    async with fakeweb.FakeWeb() as fake:
-        await app.state.http.aclose()
-        app.state.http = guard.make_client(fake.backend())
-        app.state.audio = audio.AudioStore(
-            app.state.settings.audio_dir, app.state.sessionmaker, app.state.http
+def web(web: fakeweb.FakeWeb) -> fakeweb.FakeWeb:
+    episodes = [
+        feeds.item(
+            f"e{n}",
+            guid=f"e{n}",
+            date=feeds.day(n),
+            url=f"http://cdn.test/{n}.mp3?t=x",
+            duration="1:30:00",
         )
-        episodes = [
-            feeds.item(
-                f"e{n}",
-                guid=f"e{n}",
-                date=feeds.day(n),
-                url=f"http://cdn.test/{n}.mp3?t=x",
-                duration="1:30:00",
-            )
-            for n in range(1, 6)
-        ]
-        fake.add("http://show.test/feed.xml", feeds.rss(*episodes))
-        for n in range(1, 6):
-            fake.add(f"http://cdn.test/{n}.mp3?t=x", SOUND, content_type="audio/mpeg")
-        yield fake
+        for n in range(1, 6)
+    ]
+    web.add("http://show.test/feed.xml", feeds.rss(*episodes))
+    for n in range(1, 6):
+        web.add(f"http://cdn.test/{n}.mp3?t=x", SOUND, content_type="audio/mpeg")
+    return web
 
 
 async def subscribe(account: conftest.Account) -> list[str]:

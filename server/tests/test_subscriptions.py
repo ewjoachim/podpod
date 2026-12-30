@@ -1,26 +1,15 @@
 """Subscriptions API + feed refresh, against a fake web server behind the real SSRF guard."""
 
-import collections.abc
-
 import fastapi
 import pytest
 from podpod import jobs
 from podpod.feeds import refresh
-from podpod.net import guard
 
 from . import conftest, fakeweb, feeds
 
 pytestmark = pytest.mark.anyio
 
 FEED = "http://show.test/feed.xml"
-
-
-@pytest.fixture
-async def web(app: fastapi.FastAPI) -> collections.abc.AsyncIterator[fakeweb.FakeWeb]:
-    async with fakeweb.FakeWeb() as fake:
-        await app.state.http.aclose()
-        app.state.http = guard.make_client(fake.backend())
-        yield fake
 
 
 @pytest.mark.parametrize(

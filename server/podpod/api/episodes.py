@@ -176,16 +176,9 @@ async def require_episode(session: deps.DB, user_id: str, episode_id: str) -> mo
     return episode
 
 
-@router.patch("/episodes/{episode_id}/state")
-async def update_state(
-    episode_id: str, patch: StatePatch, user: sessions.CurrentUser, session: deps.DB
-) -> StateOut:
-    await require_episode(session, user.id, episode_id)
-    state = await session.get(models.EpisodeState, (user.id, episode_id))
-    if state is None:
-        state = models.EpisodeState(user_id=user.id, episode_id=episode_id, position_s=0, listened_s=0)
-        session.add(state)
-    at = min(patch.at, db.utcnow())  # a device whose clock is ahead must not win forever
+def apply_patch(state: models.EpisodeState, patch: StatePatch, *, now: dt.datetime) -> None:
+    """Update ``state``. For the position and the status, the latest change wins, whatever order they arrive in."""
+    at = min(patch.at, now)  # a device whose clock is ahead must not win forever
 
     if patch.position_s is not None and (state.position_at is None or at >= state.position_at):
         state.position_s, state.position_at = patch.position_s, at
@@ -202,6 +195,18 @@ async def update_state(
             None if patch.status == "open" else "completed" if patch.status == "completed" else "manual"
         )
         state.status_at = at
+
+
+@router.patch("/episodes/{episode_id}/state")
+async def update_state(
+    episode_id: str, patch: StatePatch, user: sessions.CurrentUser, session: deps.DB
+) -> StateOut:
+    await require_episode(session, user.id, episode_id)
+    state = await session.get(models.EpisodeState, (user.id, episode_id))
+    if state is None:
+        state = models.EpisodeState(user_id=user.id, episode_id=episode_id, position_s=0, listened_s=0)
+        session.add(state)
+    apply_patch(state, patch, now=db.utcnow())
     await session.flush()
     return StateOut(position_s=state.position_s, listened_s=state.listened_s, status=episode_status(state))
 
