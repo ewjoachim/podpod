@@ -46,4 +46,5 @@ async function send(): Promise<void> {
   }
 }
 
-addEventListener('online', () => void flush());
+// Twice: an attempt already under way may be one that started offline and is about to fail.
+addEventListener('online', () => void flush().then(flush));

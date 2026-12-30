@@ -1,4 +1,5 @@
 import datetime as dt
+import time
 
 from playwright import sync_api
 
@@ -52,6 +53,27 @@ def test_marks_made_offline_are_sent_later(page: sync_api.Page, context: sync_ap
     row.get_by_role("button", name="Dismiss").click()
     listening.expect_order(page, "Tech 2")
     context.set_offline(False)
+    listening.wait_for_stack(page, lambda stack: "Tech 1" not in stack)
+
+
+def test_back_online_while_an_attempt_is_failing(page: sync_api.Page) -> None:
+    page.goto("/")
+    attempts: list[sync_api.Route] = []
+
+    def fail(route: sync_api.Route) -> None:
+        attempts.append(route)
+        if len(attempts) == 1:
+            route.abort()
+
+    page.route("**/api/episodes/*/state", fail, times=2)
+    row = listening.titles(page).filter(has_text="Tech 1")
+    row.get_by_role("button", name="Dismiss").click()
+    deadline = time.monotonic() + 10
+    while len(attempts) < 2:
+        assert time.monotonic() < deadline
+        page.wait_for_timeout(20)
+    page.evaluate("dispatchEvent(new Event('online'))")
+    attempts[1].abort()
     listening.wait_for_stack(page, lambda stack: "Tech 1" not in stack)
 
 
