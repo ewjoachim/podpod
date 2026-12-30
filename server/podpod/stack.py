@@ -46,6 +46,7 @@ class StackEpisode:
     status: str | None = None
     completed_at: dt.datetime | None = None
     play_next_at: dt.datetime | None = None
+    left_out: bool = False  # by the show's filters: only plays when picked by hand
 
 
 def side_of(pub_date: dt.datetime, pivot_at: dt.datetime | None) -> Side:
@@ -86,7 +87,8 @@ class _Show:
         for members in groups.values():
             sides = {side_of(e.pub_date, show.pivot_at) for e in members}
             left = sorted(
-                (e for e in members if e.status is None), key=lambda e: (e.part_index or 0, _age_key(e))
+                (e for e in members if e.status is None and (_started(e) or not e.left_out)),
+                key=lambda e: (e.part_index or 0, _age_key(e)),
             )
             self.rest_of_group |= {e.id: left for e in members}
             waiting = [e for e in left if not _started(e)]
@@ -115,8 +117,10 @@ def build_stack(
         by_show[e.show_id].append(e)
     ranked = sorted((_Show(s, by_show[s.id]) for s in shows), key=lambda s: s.rank)
 
-    # Dismissing an episode also takes back having picked its show.
-    played = [e for s in ranked for e in by_show[s.id] if _started(e) and e.status != "dismissed"]
+    # Marking an episode as played by hand also takes back having picked its show.
+    played = [
+        e for s in ranked for e in by_show[s.id] if _started(e) and (e.status is None or e.completed_at)
+    ]
     last_played = max(played, key=_recently_played, default=None)
     asked = sorted(
         (play_next_at, e.id, e)

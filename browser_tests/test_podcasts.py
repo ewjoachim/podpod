@@ -59,10 +59,10 @@ def test_marking_several_as_played(podcast: sync_api.Page, first: str, last: str
     listening.wait_for_stack(page, lambda stack: {"Tech 1", "Tech 2", "Tech 3", "Tech 4"} <= stack.keys())
 
 
-def test_putting_a_dismissed_episode_back(podcast: sync_api.Page) -> None:
+def test_putting_a_played_episode_back(podcast: sync_api.Page) -> None:
     page = podcast
-    pill = page.get_by_text("Dismissed", exact=True)
-    listening.choose(page, "Tech 2", "Dismiss")
+    pill = page.get_by_text("Played", exact=True)
+    listening.choose(page, "Tech 2", "Mark as played")
     sync_api.expect(pill).to_be_visible()
     listening.wait_for_stack(page, lambda stack: "Tech 2" not in stack)
     listening.choose(page, "Tech 2", "Put back")
@@ -90,3 +90,22 @@ def test_adding_a_podcast_from_its_address(page: sync_api.Page) -> None:
     page.get_by_label("From the beginning").check()
     page.get_by_role("button", name="Add", exact=True).click()
     sync_api.expect(page.get_by_role("link", name="Tech")).to_contain_text("4 new")
+
+
+def test_filtering_episodes_out(podcast: sync_api.Page) -> None:
+    page = podcast
+    page.get_by_role("link", name="Settings").click()
+    page.get_by_label("Only titles with").fill("tech")
+    page.get_by_label("Skip titles with").fill("Tech 2, 4")
+    page.get_by_label("Shorter than").fill("90")
+    page.get_by_label("Shorter than").blur()
+    listening.wait_for_stack(
+        page, lambda stack: [t for t in stack if t.startswith("Tech")] == ["Tech 1", "Tech 3"]
+    )
+    page.reload()
+    sync_api.expect(page.get_by_label("Only titles with")).to_have_value("tech")
+    sync_api.expect(page.get_by_label("Skip titles with")).to_have_value("Tech 2, 4")
+    sync_api.expect(page.get_by_label("Shorter than")).to_have_value("90")
+    page.get_by_role("link", name="Back").click()
+    sync_api.expect(page.get_by_text("Filtered out")).to_have_count(2)
+    sync_api.expect(page.get_by_text("2 new")).to_be_visible()

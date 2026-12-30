@@ -71,6 +71,18 @@ def test_new_episode_of_a_higher_ranked_show_waits() -> None:
     assert w.stack().startswith("S6 S7 S8 T3 C1 C2 ")
 
 
+def test_filtered_episodes_only_play_when_picked() -> None:
+    w = World()
+    for name in ("T1", "C1", "c9"):
+        w.update(name, left_out=True)
+    assert w.stack() == "T2 S1 S2 S3 S4 S5 S6 S7 S8 C2 t9 c8 h9 t8 c7 h8 t7 h7"
+    w.play("C1")
+    assert w.stack().startswith("C1 C2 T2 S1 ")
+    w.finish("C1")
+    w.play_next("T1")
+    assert w.stack().startswith("T1 T2 ")
+
+
 def test_picking_another_show_mid_episode() -> None:
     w = World()
     w.finish("T1", "T2", "S1", "S2", "S3", "S4", "S5")
@@ -99,12 +111,12 @@ def test_sampled_shows_come_by_rank_after_the_last_one() -> None:
     assert w.stack() == "T1 T2 C1 C2 h9 S1 S2 t9 c9 h8 t8 c8 h7 t7 c7"
 
 
-def test_dismissing_a_sample_goes_back_to_the_previous_show() -> None:
+def test_marking_a_sample_as_played_goes_back_to_the_previous_show() -> None:
     w = World(story=2)
     w.finish("S1")
     w.play("C1")
     assert w.stack().startswith("C1 C2 T1 T2 S2 ")
-    w.update("C1", status="dismissed")
+    w.update("C1", status="played")
     assert w.stack().startswith("S2 T1 T2 C2 ")
 
 

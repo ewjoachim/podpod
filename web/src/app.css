@@ -190,6 +190,7 @@ h3:has(+ .timed) { padding-left: 57px; }
 .fields > * + * { border-top: 1px solid var(--line); }
 .fields button { padding: 0; border-radius: 0; font-weight: 500; text-align: left; }
 .fields input:not([type='checkbox']), .fields select { background: var(--raised); font-weight: 600; }
+.fields input[type='text'] { flex: 1; min-width: 0; max-width: 13rem; }
 .fields input[type='number'] { width: 5rem; text-align: right; }
 main > .link.error, .panel > .link.error { margin: 0.5rem 16px; }
 
@@ -239,7 +240,7 @@ main > .link.error, .panel > .link.error { margin: 0.5rem 16px; }
   position: fixed; inset: 0 auto 0 0; width: 344px; padding: 24px 20px 12px; border-right: 1px solid var(--line);
   display: flex; flex-direction: column; overflow-y: auto;
 }
-.brand { margin: 0 0 20px; font-size: 1.2rem; font-weight: 700; }
+.brand { margin: 0 0 20px; font: 400 1.6rem/1 'Leckerli One', cursive; }
 .brand img { border-radius: 10px; }
 .side nav { display: grid; gap: 4px; margin-bottom: 24px; }
 .side nav a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 10px; color: var(--muted); }

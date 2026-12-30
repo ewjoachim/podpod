@@ -104,10 +104,30 @@ async def test_new_episodes_are_counted(make_account, web: fakeweb.FakeWeb) -> N
     episodes = {e["title"]: e for e in (await me.client.get(f"{path}/episodes")).json()}
     at = db.utcnow().isoformat()
     await me.client.patch(
-        f"/api/episodes/{episodes['Ep 3']['id']}/state", json={"at": at, "status": "dismissed"}
+        f"/api/episodes/{episodes['Ep 3']['id']}/state", json={"at": at, "status": "played"}
     )
     patched = await me.client.patch(path, json={"pivot_at": episodes["Ep 2"]["pub_date"]})
     assert patched.json()["new_count"] == 1
+
+
+async def test_filters(make_account, web: fakeweb.FakeWeb) -> None:
+    web.add(FEED, three_episodes())
+    me = await make_account()
+    sub = (await me.client.post("/api/subscriptions", json={"url": FEED, "start": "beginning"})).json()
+    path = f"/api/subscriptions/{sub['id']}"
+
+    async def waiting() -> list[str]:
+        return [i["title"] for i in (await me.client.get("/api/stack")).json()["items"]]
+
+    patched = await me.client.patch(path, json={"filters": {"only": ["ep"], "skip": ["2"]}})
+    assert patched.json()["filters"]["skip"] == ["2"]
+    assert patched.json()["new_count"] == 2
+    assert await waiting() == ["Ep 1", "Ep 3"]
+    episodes = (await me.client.get(f"{path}/episodes")).json()
+    assert [e["left_out"] for e in episodes] == [False, True, False]
+
+    await me.client.patch(path, json={"filters": {}})
+    assert await waiting() == ["Ep 1", "Ep 2", "Ep 3"]
 
 
 async def test_same_date_uses_episode_number(make_account, web: fakeweb.FakeWeb) -> None:

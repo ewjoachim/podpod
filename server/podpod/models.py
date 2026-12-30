@@ -180,7 +180,7 @@ class Subscription(Base):
     rank: orm.Mapped[str]  # fractional index (podpod.ranking)
     pivot_at: orm.Mapped[dt.datetime | None]  # NULL = the beginning
     subscribed_at: orm.Mapped[dt.datetime] = orm.mapped_column(default=db.utcnow)
-    filters_json: orm.Mapped[str] = orm.mapped_column(sa.Text, default="[]")
+    filters_json: orm.Mapped[str] = orm.mapped_column(sa.Text, default="{}")  # podpod.filtering.Filters
     trim_start_s: orm.Mapped[int] = orm.mapped_column(default=0)
     trim_end_s: orm.Mapped[int] = orm.mapped_column(default=0)
     speed: orm.Mapped[float | None]
@@ -196,7 +196,7 @@ class EpisodeState(Base):
 
     __tablename__ = "episode_state"
     __table_args__ = (
-        sa.CheckConstraint("status IN ('played', 'dismissed')", name="status"),
+        sa.CheckConstraint("status IN ('played')", name="status"),
         sa.CheckConstraint("status_source IN ('completed', 'manual')", name="status_source"),
     )
 

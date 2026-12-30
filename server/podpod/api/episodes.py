@@ -8,12 +8,12 @@ import fastapi.responses
 import pydantic
 import sqlalchemy as sa
 
-from podpod import audio, db, deps, models, stack
+from podpod import audio, db, deps, filtering, models, stack
 from podpod.auth import sessions
 
 router = fastapi.APIRouter(prefix="/api", tags=["episodes"])
 
-EpisodeStatus = Literal["open", "completed", "played", "dismissed"]
+EpisodeStatus = Literal["open", "completed", "played"]
 
 
 class StackItem(pydantic.BaseModel):
@@ -57,8 +57,6 @@ class StatePatch(pydantic.BaseModel):
 def episode_status(state: models.EpisodeState | None) -> EpisodeStatus:
     if state is None or state.status is None:
         return "open"
-    if state.status == "dismissed":
-        return "dismissed"
     return "completed" if state.status_source == "completed" else "played"
 
 
@@ -68,11 +66,15 @@ async def user_stack(session: deps.DB, user_id: str) -> list[tuple[str, stack.Se
             models.Subscription.user_id == user_id, models.Subscription.paused.is_(False)
         )
     )
+    subs = list(subs)
+    rules = {s.feed_id: filtering.Filters.model_validate_json(s.filters_json) for s in subs}
     shows = {s.feed_id: stack.StackShow(id=s.feed_id, rank=s.rank, pivot_at=s.pivot_at) for s in subs}
     rows = await session.execute(
         sa.select(
             models.Episode.id,
             models.Episode.feed_id,
+            models.Episode.title,
+            models.Episode.duration_s,
             models.Episode.pub_date,
             models.Episode.feed_index,
             models.Episode.itunes_episode,
@@ -109,6 +111,7 @@ async def user_stack(session: deps.DB, user_id: str) -> list[tuple[str, stack.Se
                 status=r.status,
                 completed_at=r.status_at if r.status_source == "completed" else None,
                 play_next_at=r.play_next_at,
+                left_out=rules[r.feed_id].leave_out(r.title, r.duration_s),
             )
             for r in rows
         ],
@@ -190,7 +193,7 @@ def apply_patch(state: models.EpisodeState, patch: StatePatch, *, now: dt.dateti
             # Listening again from the start, not from the last second.
             state.position_s = state.listened_s = 0
             state.position_at = at
-        state.status = {"open": None, "completed": "played"}.get(patch.status, patch.status)
+        state.status = None if patch.status == "open" else "played"
         state.status_source = (
             None if patch.status == "open" else "completed" if patch.status == "completed" else "manual"
         )

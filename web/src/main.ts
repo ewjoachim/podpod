@@ -9,6 +9,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-ext-600.css';
 import '@fontsource/barlow/latin-700.css';
 import '@fontsource/barlow/latin-ext-700.css';
+import '@fontsource/leckerli-one/latin-400.css';
 import './app.css';
 
 if (import.meta.env.PROD) void navigator.serviceWorker?.register('/sw.js');

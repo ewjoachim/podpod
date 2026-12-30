@@ -3,7 +3,7 @@
   import { clock, duration } from './api';
   import { downloads } from './downloads.svelte';
   import Icon from './Icon.svelte';
-  import { dismiss } from './marks.svelte';
+  import { markPlayed } from './marks.svelte';
   import MenuButton from './MenuButton.svelte';
   import { left, play, player, seekTo, skip, toggle, type Playable } from './player.svelte';
 
@@ -26,7 +26,7 @@
       </span>
       <strong class="title">{episode.title}</strong>
     </span>
-    <MenuButton class="icon muted" label="More" actions={[{ label: 'Dismiss', run: () => dismiss(episode) }]}>
+    <MenuButton class="icon muted" label="More" actions={[{ label: 'Mark as played', run: () => markPlayed(episode) }]}>
       <Icon name="more" />
     </MenuButton>
   </div>

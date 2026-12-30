@@ -5,7 +5,7 @@
   import EpisodeRow from '../lib/EpisodeRow.svelte';
   import Icon from '../lib/Icon.svelte';
   import Link from '../lib/Link.svelte';
-  import { dismiss, playNextAction, reopen } from '../lib/marks.svelte';
+  import { markPlayed, playNextAction, reopen } from '../lib/marks.svelte';
   import type { Action } from '../lib/MenuButton.svelte';
   import { recordAll } from '../lib/outbox';
   import PivotPicker from '../lib/PivotPicker.svelte';
@@ -27,8 +27,9 @@
   // The server lists what plays first at the top: new ones oldest first, then the others newest first.
   let newer = $derived(episodes.filter((ep) => ep.side === 'new').reverse());
   let older = $derived(episodes.filter((ep) => ep.side === 'old'));
-  let openNewer = $derived(open.filter((ep) => ep.side === 'new').length);
-  let openOlder = $derived(open.length - openNewer);
+  let waiting = $derived(open.filter((ep) => !ep.left_out));
+  let openNewer = $derived(waiting.filter((ep) => ep.side === 'new').length);
+  let openOlder = $derived(waiting.length - openNewer);
 
   async function load(): Promise<void> {
     const [s, e] = await Promise.all([
@@ -85,7 +86,7 @@
       playNow,
       ...(ep.is_video || sub!.paused ? [] : [playNext]),
       { label: 'Mark several as played', run: () => markFrom(ep) },
-      { label: 'Dismiss', run: () => dismiss(episode).then(load) },
+      { label: 'Mark as played', run: () => markPlayed(episode).then(load) },
     ];
   }
 
@@ -112,8 +113,8 @@
     hue={hue(id)}
     note={note(ep)}
     dashed={ep.side !== 'new'}
-    dim={ep.is_video || ep.status !== 'open'}
-    pill={ep.status === 'open' ? undefined : ep.status === 'dismissed' ? 'Dismissed' : 'Played'}
+    dim={ep.is_video || ep.left_out || ep.status !== 'open'}
+    pill={ep.status !== 'open' ? 'Played' : ep.left_out ? 'Filtered out' : undefined}
     {first}
     {last}
   />
@@ -181,7 +182,7 @@
 
 {#if moving && sub}
   <PivotPicker
-    episodes={[...newer, ...older].filter((ep) => ep.status === 'open')}
+    episodes={[...newer, ...older].filter((ep) => waiting.includes(ep))}
     pivot={sub.pivot_at}
     hue={hue(id)}
     onsave={(pivot_at) => patch({ pivot_at })}

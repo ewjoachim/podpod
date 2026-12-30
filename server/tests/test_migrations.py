@@ -85,3 +85,40 @@ def test_episodes_hidden_by_the_age_limit_are_marked_as_played(tmp_path: pathlib
             "limited-c": (5, "dismissed", None),
             "limited-d": (0, "played", "manual"),
         }
+
+
+def test_dismissed_episodes_become_played(tmp_path: pathlib.Path) -> None:
+    path = tmp_path / "test.db"
+    migrate.upgrade(path, "0007")
+    with sqlite3.connect(path) as db:
+        db.execute("INSERT INTO user (id, is_admin, created_at) VALUES ('u', 0, ?)", [NOW])
+        db.execute("INSERT INTO feed (id, url, created_at) VALUES ('f', 'f', ?)", [NOW])
+        for name, status, source in [
+            ("a", "dismissed", "manual"),
+            ("b", "played", "completed"),
+            ("c", None, None),
+        ]:
+            db.execute(
+                "INSERT INTO episode (id, feed_id, guid_hash, title, pub_date, enclosure_url, is_video,"
+                " feed_index, first_seen_at) VALUES (?, 'f', ?, '', ?, '', 0, 0, ?)",
+                [name, name, NOW, NOW],
+            )
+            db.execute(
+                "INSERT INTO episode_state (user_id, episode_id, position_s, listened_s, status, status_source)"
+                " VALUES ('u', ?, 5, 5, ?, ?)",
+                [name, status, source],
+            )
+
+    migrate.upgrade(path, "0008")
+    with sqlite3.connect(path) as db:
+        rows = db.execute(
+            "SELECT episode_id, position_s, status, status_source FROM episode_state ORDER BY 1"
+        )
+        assert list(rows) == [
+            ("a", 5, "played", "manual"),
+            ("b", 5, "played", "completed"),
+            ("c", 5, None, None),
+        ]
+        assert db.execute(
+            "SELECT name FROM sqlite_master WHERE name = 'ix_episode_state_episode_id'"
+        ).fetchone()
