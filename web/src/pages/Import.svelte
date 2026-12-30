@@ -78,7 +78,9 @@
       {#each importable as item (item.url)}
         <li>
           <span class="grow break">
-            {item.sub?.feed.title ?? item.title ?? item.url}
+            {#if item.sub}
+              <Link href="/subscriptions/{item.sub.id}">{item.sub.feed.title ?? item.url}</Link>
+            {:else}{item.title ?? item.url}{/if}
             {#if item.status === 'failed'}<br /><span class="error small">{item.error}</span>{/if}
           </span>
           <span class="muted small nowrap">

@@ -41,6 +41,9 @@ export const fromEpisode = (ep: Episode, { feed, trim_start_s, trim_end_s, speed
   artwork_url: feed.artwork_url,
 });
 
+/** What's playing, or what would play. */
+export const upFirst = (): Playable | undefined => player.episode ?? stack.items[0];
+
 /** How long the rest of an episode takes, at its podcast's speed and without the skipped parts. */
 export function left(episode: Playable): number {
   const loaded = player.episode?.episode_id === episode.episode_id;

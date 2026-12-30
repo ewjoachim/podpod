@@ -8,8 +8,11 @@
   import Link from '../lib/Link.svelte';
   import { dismiss, playNextAction, reopen } from '../lib/marks.svelte';
   import type { Action } from '../lib/MenuButton.svelte';
+  import { recordAll } from '../lib/outbox';
   import PivotPicker from '../lib/PivotPicker.svelte';
-  import { fromEpisode, play, player } from '../lib/player.svelte';
+  import { fromEpisode, play, player, refresh } from '../lib/player.svelte';
+  import { extraWide } from '../lib/screen';
+  import SubscriptionSettings from './SubscriptionSettings.svelte';
 
   const OLDER_SHOWN = 2;
 
@@ -19,6 +22,7 @@
   let error: string | null = $state(null);
   let expanded = $state(false);
   let moving = $state(false);
+  let marked: string[] = $state([]);
   const path = () => ({ params: { path: { subscription_id: id } } });
 
   // The server lists what plays first at the top: new ones oldest first, then the others newest first.
@@ -62,6 +66,21 @@
     scrollBy(0, document.documentElement.scrollHeight - before);
   }
 
+  async function markAll(ids: string[], status: 'played' | 'open'): Promise<void> {
+    marked = status === 'played' ? ids : [];
+    episodes = episodes.map((ep) => (ids.includes(ep.id) ? { ...ep, status } : ep));
+    await recordAll(ids, { status });
+    await Promise.all([load(), refresh()]);
+  }
+
+  /** From this episode to the latest, except the one playing. */
+  function listenedSince(ep: Episode): Promise<void> {
+    const ids = open
+      .filter((e) => Date.parse(e.pub_date) >= Date.parse(ep.pub_date) && e.id !== player.episode?.episode_id)
+      .map((e) => e.id);
+    return markAll(ids, 'played');
+  }
+
   function actions(ep: Episode): Action[] {
     const episode = fromEpisode(ep, sub!);
     const playNow = { label: 'Play now', run: () => play(episode) };
@@ -71,6 +90,7 @@
     return [
       playNow,
       ...(ep.is_video || sub!.paused ? [] : [playNext]),
+      { label: 'Listened since this one', run: () => listenedSince(ep) },
       ...(ep.side === 'new' ? [] : [limit]),
       { label: 'Dismiss', run: () => dismiss(episode).then(load) },
     ];
@@ -122,8 +142,16 @@
             .join(' · ') || (sub.feed.author ?? '')}
         </p>
       </div>
-      <Link href="/subscriptions/{id}/settings" class="icon" label="Settings"><Icon name="settings" size={24} /></Link>
+      {#if !extraWide.current}
+        <Link href="/subscriptions/{id}/settings" class="icon" label="Settings"><Icon name="settings" size={24} /></Link>
+      {/if}
     </header>
+    {#if marked.length}
+      <p class="notice row">
+        <span class="grow">{marked.length} marked as played</span>
+        <button class="link" onclick={() => markAll(marked, 'open')}>Undo</button>
+      </p>
+    {/if}
     {#if sub.feed.last_error}<p class="notice error">Last refresh: {sub.feed.last_error}</p>{/if}
 
     {#if hidden}
@@ -136,7 +164,7 @@
     <ul class="line episodes">
       {#each above as ep (ep.id)}{@render row(ep)}{/each}
     </ul>
-    <div class={['pivot', 'row', hue(id)]}>
+    <div class={['pivot', 'row', hue(id), { top: !older.length }]}>
       <span class="grow">{sub.pivot_at ? `New since ${day(sub.pivot_at)}` : 'New from the beginning'}</span>
       <button class="link" onclick={() => (moving = true)}>Move</button>
     </div>
@@ -155,6 +183,8 @@
     {/if}
   {/if}
 </main>
+
+{#if sub && extraWide.current}<SubscriptionSettings {id} beside={sub} onchange={load} />{/if}
 
 {#if moving && sub}
   <PivotPicker

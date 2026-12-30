@@ -7,7 +7,9 @@
 
   const SPEEDS = [0.8, 1, 1.1, 1.2, 1.3, 1.5, 1.75, 2];
 
-  let { id }: { id: string } = $props();
+  /** `beside`: the podcast, when this is a panel next to its page rather than a page. */
+  type Props = { id: string; beside?: Subscription; onchange?: () => unknown };
+  let { id, beside, onchange }: Props = $props();
   let sub: Subscription | undefined = $state();
   let error: string | null = $state(null);
   let refreshing = $state(false);
@@ -20,7 +22,8 @@
   }
 
   $effect(() => {
-    load();
+    if (beside) sub = beside;
+    else void load();
   });
 
   /** Every setting saves by itself. */
@@ -28,6 +31,7 @@
     try {
       const { data, error: e } = await api.PATCH('/api/subscriptions/{subscription_id}', { ...path(), body });
       if (data) sub = data;
+      onchange?.();
       error = e ? errorMessage(e) : null;
     } catch {
       error = "Couldn't reach the server: this change isn't saved.";
@@ -39,6 +43,7 @@
     await api.POST('/api/subscriptions/{subscription_id}/refresh', path());
     refreshing = false;
     await load();
+    onchange?.();
   }
 
   async function unsubscribe(): Promise<void> {
@@ -58,11 +63,11 @@
     value ? new Date(`${value}T00:00`).toISOString() : null;
 </script>
 
-<main>
-  <PageTitle title="Settings" back="/subscriptions/{id}" />
+<svelte:element this={beside ? 'aside' : 'main'} class={beside && 'panel'}>
+  {#if beside}<h2>Settings</h2>{:else}<PageTitle title="Settings" back="/subscriptions/{id}" />{/if}
   {#if error}<p class="notice error">{error}</p>{/if}
   {#if sub}
-    <div class={['row', hue(id)]}>
+    <div class={['row', hue(id)]} hidden={!!beside}>
       <Artwork url={sub.feed.artwork_url} size={44} />
       <strong class="show-name">{sub.feed.title ?? sub.feed.url}</strong>
     </div>
@@ -115,4 +120,4 @@
     </div>
     <button class="link error" onclick={unsubscribe}>Unsubscribe</button>
   {/if}
-</main>
+</svelte:element>

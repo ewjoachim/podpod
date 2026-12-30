@@ -48,6 +48,15 @@ def test_leaving_out_older_episodes(podcast: sync_api.Page) -> None:
     sync_api.expect(page.get_by_text("1 left out")).to_be_visible()
 
 
+def test_listened_since_an_episode(podcast: sync_api.Page) -> None:
+    page = podcast
+    listening.choose(page, "Tech 2", "Listened since this one")
+    sync_api.expect(page.get_by_text("3 marked as played")).to_be_visible()
+    listening.wait_for_stack(page, lambda stack: [t for t in stack if t.startswith("Tech")] == ["Tech 1"])
+    page.get_by_role("button", name="Undo").click()
+    listening.wait_for_stack(page, lambda stack: {"Tech 2", "Tech 3", "Tech 4"} <= stack.keys())
+
+
 def test_adding_a_podcast_from_its_address(page: sync_api.Page) -> None:
     page.goto("/subscriptions")
     page.get_by_role("link", name="Tech").click()

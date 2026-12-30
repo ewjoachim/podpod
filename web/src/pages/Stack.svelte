@@ -8,12 +8,13 @@
   import { dismiss, last, playNextAction, reopen } from '../lib/marks.svelte';
   import type { Action } from '../lib/MenuButton.svelte';
   import PlayerCard from '../lib/PlayerCard.svelte';
-  import { left, play, player, refresh } from '../lib/player.svelte';
+  import { left, play, refresh, upFirst } from '../lib/player.svelte';
+  import { mouse, wide } from '../lib/screen';
   import { stack } from '../lib/stack.svelte';
 
   type Stop = { item: StackItem; startsIn: number };
 
-  let first = $derived(player.episode ?? stack.items[0]);
+  let first = $derived(upFirst());
   let stops = $derived.by(() => {
     let startsIn = first ? left(first) : 0;
     return stack.items
@@ -68,7 +69,7 @@
       <button class="link" onclick={() => reopen(last.dismissed!.episode_id)}>Undo</button>
     </p>
   {/if}
-  {#if first}<PlayerCard episode={first} />{/if}
+  {#if first && !wide.current}<PlayerCard episode={first} />{/if}
 
   {#if newer.length}
     <div class="row heading">
@@ -84,6 +85,7 @@
           <EpisodeRow
             episode={item}
             actions={actions(item)}
+            inline={mouse.current}
             hue={hue(item.subscription_id)}
             time={duration(startsIn)}
             note={progress(item)}
@@ -102,6 +104,7 @@
         <EpisodeRow
           episode={item}
           actions={actions(item)}
+          inline={mouse.current}
           hue={hue(item.subscription_id)}
           time={duration(startsIn)}
           note={[item.show_title, progress(item)].filter(Boolean).join(' · ')}

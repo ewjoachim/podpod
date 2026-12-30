@@ -13,8 +13,13 @@ const write = (pending: Pending): void => localStorage.setItem(KEY, JSON.stringi
 let sending: Promise<void> | null = null;
 
 export function record(episodeId: string, change: Omit<StatePatch, 'at'>): Promise<void> {
+  return recordAll([episodeId], change);
+}
+
+export function recordAll(episodeIds: string[], change: Omit<StatePatch, 'at'>): Promise<void> {
   const pending = read();
-  pending[episodeId] = { ...pending[episodeId], ...change, at: new Date().toISOString() };
+  const at = new Date().toISOString();
+  for (const id of episodeIds) pending[id] = { ...pending[id], ...change, at };
   write(pending);
   return flush();
 }
