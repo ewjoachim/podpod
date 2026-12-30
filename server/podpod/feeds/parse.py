@@ -8,6 +8,7 @@ import calendar
 import dataclasses
 import datetime as dt
 import hashlib
+import html
 import re
 import urllib.parse
 from typing import Any
@@ -140,6 +141,11 @@ def _text(value: Any) -> str | None:
     return text or None
 
 
+def _plain(value: Any) -> str | None:
+    """For titles and names, which some feeds escape twice."""
+    return _text(html.unescape(str(value))) if value is not None else None
+
+
 def parse_feed(body: bytes) -> ParsedFeed:
     parsed = feedparser.parse(body, resolve_relative_uris=False, sanitize_html=True)
     meta = parsed.get("feed", {})
@@ -157,7 +163,7 @@ def parse_feed(body: bytes) -> ParsedFeed:
         if enclosure is None:
             continue  # blog posts, announcements: nothing to play
         url, mime, length = enclosure
-        title = _text(entry.get("title")) or "(untitled)"
+        title = _plain(entry.get("title")) or "(untitled)"
         guid = _text(entry.get("id"))
         guid_hash = episode_identity(guid, url, title, _text(entry.get("published")))
         if guid_hash in seen:
@@ -184,8 +190,8 @@ def parse_feed(body: bytes) -> ParsedFeed:
         )
 
     return ParsedFeed(
-        title=_text(meta.get("title")),
-        author=_text(meta.get("author")) or _text(meta.get("itunes_author")),
+        title=_plain(meta.get("title")),
+        author=_plain(meta.get("author")) or _plain(meta.get("itunes_author")),
         artwork_url=_text(image.get("href")) or _text(image.get("url")),
         link=_text(meta.get("link")),
         description=_text(meta.get("summary") or meta.get("subtitle")),

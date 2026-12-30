@@ -74,6 +74,17 @@ def test_parse_basic_feed() -> None:
     assert feed.episodes[2].is_video
 
 
+def test_titles_escaped_twice() -> None:
+    feed = parse.parse_feed(
+        feeds.rss(
+            feeds.item("Raphaël d&amp;#x27;Hervez", url="http://cdn.test/1.mp3"),
+            title="Q&amp;amp;A",
+        ).encode()
+    )
+    assert feed.title == "Q&A"
+    assert feed.episodes[0].title == "Raphaël d'Hervez"
+
+
 def test_duplicate_items_keep_the_first() -> None:
     feed = parse.parse_feed(
         feeds.rss(
