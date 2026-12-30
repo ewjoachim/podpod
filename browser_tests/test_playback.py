@@ -53,3 +53,21 @@ def test_marks_made_offline_are_sent_later(page: sync_api.Page, context: sync_ap
     listening.expect_order(page, "Tech 2")
     context.set_offline(False)
     listening.wait_for_stack(page, lambda stack: "Tech 1" not in stack)
+
+
+def test_start_and_end_are_skipped(page: sync_api.Page, server: conftest.Server) -> None:
+    show = listening.saved_stack(page)["Tech 1"]["subscription_id"]
+    response = page.request.patch(
+        f"/api/subscriptions/{show}",
+        data={"trim_start_s": 5, "trim_end_s": 20, "speed": 2},
+        headers={"Origin": server.url},
+    )
+    assert response.ok, response.text()
+    page.goto("/")
+    listening.play(page, "Tech 1")
+    assert listening.audio(page, "currentTime") >= 5
+    assert listening.audio(page, "playbackRate") == 2
+    listening.seek(page, fakeapp.EPISODE_S - 22)
+    sync_api.expect(listening.player(page)).to_contain_text("Tech 2")
+    listening.wait_for_position(page, 5)
+    assert listening.audio(page, "currentTime") < fakeapp.EPISODE_S - 20
