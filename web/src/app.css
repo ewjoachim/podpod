@@ -53,7 +53,8 @@ svg { display: block; flex: none; }
 .artwork { border-radius: 18%; object-fit: cover; flex: none; background: var(--track); }
 .show-name { color: var(--show); }
 .hidden { position: absolute; opacity: 0; width: 1px; height: 1px; }
-img.logo { display: block; width: 96px; height: 96px; margin: 0 0 1.5rem; }
+img.logo { display: block; width: 96px; height: 96px; margin: 0 auto 1.5rem; }
+main:has(> img.logo) { text-align: center; }
 
 button, .button {
   font: inherit; font-weight: 600; color: inherit; background: var(--card); border: 0; border-radius: 12px;
@@ -152,7 +153,7 @@ main .pivot::after { bottom: -8px; }
 main .pivot.top::before { display: none; }
 
 .menu {
-  position: fixed; inset: auto 20px auto auto; margin: 0; padding: 0; width: 272px; border: 0; border-radius: 14px; overflow: hidden;
+  position: fixed; inset: auto; margin: 0; padding: 0; width: 272px; border: 0; border-radius: 14px; overflow: hidden;
   background: var(--raised); color: var(--fg); box-shadow: 0 10px 34px rgb(0 0 0 / 0.34);
 }
 .menu button { display: block; width: 100%; min-height: 50px; background: none; border-radius: 0; font-weight: 500; text-align: left; }
@@ -251,7 +252,7 @@ summary { min-height: 44px; margin-top: 1rem; font-size: 1.25rem; font-weight: 7
 .panel { position: fixed; inset: 0 0 0 auto; width: 320px; padding: 28px 24px; border-left: 1px solid var(--line); overflow-y: auto; }
 .panel > h2:first-child { margin: 0; line-height: 38px; }
 .panel .fields label { flex-wrap: wrap; }
-.version { margin-left: auto; }
+.version { margin-left: auto; font-size: 0.8rem; opacity: 0.7; }
 [hidden] { display: none !important; }
 
 div.episode { padding-right: 12px; }

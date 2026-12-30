@@ -31,3 +31,16 @@ def test_settings_beside_the_episodes(desktop: sync_api.Page) -> None:
     settings = page.get_by_role("complementary").filter(has=page.get_by_role("heading", name="Settings"))
     settings.get_by_label("Speed").select_option("1.5")
     sync_api.expect(page.get_by_role("main")).to_contain_text("1.5")
+
+
+@pytest.mark.parametrize("width", [390, 1000, 1280, 1920])
+def test_menu_opens_under_its_button(page: sync_api.Page, width: int) -> None:
+    page.set_viewport_size({"width": width, "height": 832})
+    page.goto("/subscriptions")
+    page.locator(".shows a").first.click()
+    button = page.locator("ul.episodes li").first.get_by_role("button")
+    button.click()
+    row, menu = button.bounding_box(), page.get_by_role("menu").bounding_box()
+    assert row and menu
+    assert menu["x"] + menu["width"] == pytest.approx(row["x"] + row["width"], abs=1)
+    assert menu["y"] == pytest.approx(row["y"] + row["height"], abs=1)

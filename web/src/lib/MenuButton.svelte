@@ -11,10 +11,11 @@
   let open = $state(false);
   let button: HTMLButtonElement;
 
-  /** Under the button, or as low as the screen allows. */
+  /** Under the end of the button, or as low as the screen allows. */
   function show(menu: HTMLElement): () => void {
     menu.showPopover();
-    const { bottom } = button.getBoundingClientRect();
+    const { bottom, right } = button.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, right - menu.offsetWidth)}px`;
     menu.style.top = `${Math.min(bottom, innerHeight - menu.offsetHeight - 80)}px`;
     menu.querySelector('button')?.focus({ preventScroll: true });
     const from = scrollY;
