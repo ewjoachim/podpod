@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { api, errorMessage, type Subscription } from '../lib/api';
+  import { api, errorMessage, type SearchResult, type Subscription } from '../lib/api';
   import Link from '../lib/Link.svelte';
 
   let subs: Subscription[] = $state([]);
   let error: string | null = $state(null);
-  let adding = $state(false);
-  let form = $state({ url: '', start: 'now' as 'now' | 'beginning' });
+  let busy = $state(false);
+  let results: SearchResult[] | null = $state(null);
+  let form = $state({ query: '', start: 'now' as 'now' | 'beginning' });
 
 
   async function load(): Promise<void> {
@@ -18,14 +19,25 @@
     load();
   });
 
-  async function add(event: SubmitEvent): Promise<void> {
+  async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    adding = true;
-    const { error: e } = await api.POST('/api/subscriptions', { body: form });
-    adding = false;
+    const query = form.query.trim();
+    if (/^\S+[.:/]\S+$/.test(query)) return add(query);
+    busy = true;
+    const country = new Intl.Locale(navigator.language).region;
+    const { data, error: e } = await api.GET('/api/search', { params: { query: { q: query, country } } });
+    busy = false;
+    error = e ? errorMessage(e) : null;
+    results = data ?? null;
+  }
+
+  async function add(url: string): Promise<void> {
+    busy = true;
+    const { error: e } = await api.POST('/api/subscriptions', { body: { url, start: form.start } });
+    busy = false;
     if (e) return void (error = errorMessage(e));
-    form = { url: '', start: 'now' };
-    error = null;
+    form = { query: '', start: 'now' };
+    results = error = null;
     await load();
   }
 
@@ -47,10 +59,10 @@
 <main>
   <h1>Subscriptions</h1>
 
-  <form class="stack-v" onsubmit={add}>
+  <form class="stack-v" onsubmit={submit}>
     <div class="row">
-      <input type="url" inputmode="url" placeholder="Feed URL" required bind:value={form.url} />
-      <button class="primary" disabled={adding}>{adding ? 'Adding…' : 'Add'}</button>
+      <input placeholder="Podcast name or feed URL" autocapitalize="off" required minlength="2" bind:value={form.query} />
+      <button class="primary" disabled={busy}>{busy ? 'One moment…' : 'Find'}</button>
     </div>
     <div class="row muted">
       <label><input type="radio" value="now" bind:group={form.start} /> New episodes first, older ones as filler</label>
@@ -59,6 +71,21 @@
   </form>
   <p class="small"><Link href="/import">Import from Apple Podcasts or another app</Link></p>
   {#if error}<p class="notice error">{error}</p>{/if}
+
+  {#if results}
+    <h2>Results</h2>
+    <ul class="subs">
+      {#each results as result (result.feed_url)}
+        <li>
+          {#if result.artwork_url}<img src={result.artwork_url} alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}
+          <span class="grow">{result.title}<br /><span class="muted small">{result.author ?? ''}</span></span>
+          <button disabled={busy} aria-label="Add {result.title}" onclick={() => add(result.feed_url)}>Add</button>
+        </li>
+      {:else}
+        <li class="muted">Nothing found.</li>
+      {/each}
+    </ul>
+  {/if}
 
   <h2>Your podcasts</h2>
   <p class="muted small">New episodes play in this order. Older ones take turns when there's nothing new.</p>

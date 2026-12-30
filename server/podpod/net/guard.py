@@ -10,7 +10,8 @@ loopback. Every fetch of a user-supplied URL (feeds, artwork, audio, chapters) m
 * connects to the address it checked, so DNS rebinding between check and connect can't work.
   The check happens at connect time, so it also covers every redirect;
 * ignores proxy environment variables (a proxy would make the check meaningless);
-* follows at most 5 redirects, with timeouts. Use :func:`read_limited` to cap body size.
+* follows at most 5 redirects, with timeouts. Use :func:`read_limited` or
+  :func:`iter_limited` to cap body size.
 
 TLS still uses the original hostname for SNI and certificate checks: httpcore takes it from
 the request URL, not from the address we hand back.
@@ -19,7 +20,7 @@ the request URL, not from the address we hand back.
 import ipaddress
 import socket
 import ssl
-from collections.abc import Iterable
+from collections.abc import AsyncGenerator, Iterable
 
 import anyio
 import httpcore
@@ -163,18 +164,21 @@ def make_client(
     )
 
 
-async def read_limited(response: httpx.Response, max_bytes: int) -> bytes:
-    """Read a streamed response body, refusing anything larger than ``max_bytes``."""
+async def iter_limited(response: httpx.Response, max_bytes: int) -> AsyncGenerator[bytes]:
+    """Stream a response body, refusing anything larger than ``max_bytes``."""
     declared = response.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > max_bytes:
         msg = f"declared {declared} bytes > {max_bytes}"
         raise ResponseTooLargeError(msg)
-    chunks: list[bytes] = []
     size = 0
     async for chunk in response.aiter_bytes():
         size += len(chunk)
         if size > max_bytes:
             msg = f"more than {max_bytes} bytes"
             raise ResponseTooLargeError(msg)
-        chunks.append(chunk)
-    return b"".join(chunks)
+        yield chunk
+
+
+async def read_limited(response: httpx.Response, max_bytes: int) -> bytes:
+    """Read a streamed response body, refusing anything larger than ``max_bytes``."""
+    return b"".join([chunk async for chunk in iter_limited(response, max_bytes)])

@@ -8,7 +8,6 @@ __pycache__
 node_modules
 web/dist
 data/
-docs/
 .github
 compose.yml
 .pre-commit-config.yaml

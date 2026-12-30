@@ -15,6 +15,7 @@ from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Any
 
+import anyio
 from sqlalchemy import String, TypeDecorator, event
 from sqlalchemy.engine import Dialect
 from sqlalchemy.ext.asyncio import (
@@ -54,9 +55,14 @@ def make_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
 async def session_scope(
     maker: async_sessionmaker[AsyncSession],
 ) -> AsyncGenerator[AsyncSession]:
-    """One transaction per request: commit on success, roll back on error."""
-    async with maker() as session, session.begin():
-        yield session
+    """One transaction per request: commit on success, roll back on error.
+
+    Shielded from cancellation: cancelling aiosqlite in the middle of a call leaves a task that
+    never ends, and the process can't exit. It's one more reason to keep transactions short.
+    """
+    with anyio.CancelScope(shield=True):
+        async with maker() as session, session.begin():
+            yield session
 
 
 class UTCDateTime(TypeDecorator[dt.datetime]):

@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from podpod.db import session_scope, utcnow
 from podpod.feeds.fetch import FeedFetchError, Fetched, NotModified, fetch_feed
+from podpod.feeds.groups import find_groups
 from podpod.feeds.parse import FeedParseError, ParsedFeed, parse_feed
 from podpod.models import Episode, Feed
 
@@ -94,6 +95,14 @@ async def _apply(db: AsyncSession, feed: Feed, fetched: Fetched, parsed: ParsedF
         for key, value in values.items():
             setattr(episode, key, value)
         episode.gone_from_feed_at = None
+    await db.flush()
+    episodes = list(await db.scalars(select(Episode).where(Episode.feed_id == feed.id)))
+    groups = find_groups((e.id, e.title, e.pub_date) for e in episodes)
+    for episode in episodes:
+        group = groups.get(episode.id)
+        episode.group_key = group.key if group else None
+        episode.part_index = group.index if group else None
+        episode.part_total = group.total if group else None
     for guid_hash, episode in existing.items():
         if guid_hash not in present and episode.gone_from_feed_at is None:
             episode.gone_from_feed_at = now

@@ -1,6 +1,10 @@
 <script lang="ts">
   import { api, logout, type Me } from './lib/api';
+  import { clearDownloads } from './lib/downloads.svelte';
+  import { flush } from './lib/outbox';
   import Link from './lib/Link.svelte';
+  import PlayerBar from './lib/PlayerBar.svelte';
+  import { stop } from './lib/player.svelte';
   import { navigate, route } from './lib/router.svelte';
   import Admin from './pages/Admin.svelte';
   import Import from './pages/Import.svelte';
@@ -12,12 +16,20 @@
 
   let me: Me | null | undefined = $state(); // undefined = still loading
 
+  const ME = 'me';
   // Signing in comes back to "/" without the fragment that holds the list to import.
   const PENDING_IMPORT = 'pending-import';
 
   async function loadMe(): Promise<void> {
-    const { data } = await api.GET('/api/me');
-    me = data ?? null;
+    try {
+      const { data, response } = await api.GET('/api/me');
+      if (!data && response.status !== 401) throw new Error(response.statusText);
+      me = data ?? null;
+      if (data) localStorage.setItem(ME, JSON.stringify(data));
+    } catch {
+      // Offline: whoever was signed in last can still listen.
+      me = JSON.parse(localStorage.getItem(ME) ?? 'null');
+    }
     if (!me) {
       if (route.path === '/import' && route.hash) sessionStorage.setItem(PENDING_IMPORT, route.hash);
       return;
@@ -32,9 +44,12 @@
   });
 
   async function signOut(): Promise<void> {
+    stop();
+    await flush();
     await logout();
-    me = null;
-    navigate('/login');
+    await clearDownloads();
+    localStorage.clear();
+    location.assign('/login');
   }
 
   let inviteToken = $derived(route.path.match(/^\/invite\/([^/]+)$/)?.[1]);
@@ -64,6 +79,7 @@
   {:else if subscriptionId}
     {#key subscriptionId}<SubscriptionDetail id={subscriptionId} />{/key}
   {:else}
-    <Stack {me} />
+    <Stack />
   {/if}
+  <PlayerBar />
 {/if}

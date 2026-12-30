@@ -34,6 +34,7 @@ def settings(tmp_path: Path) -> Settings:
     return Settings(
         secret_key="test-secret",
         database_path=db,
+        audio_dir=tmp_path / "audio",
         public_url=PUBLIC_URL,
         background_jobs=False,  # tests drive refreshes directly
         oidc_providers=[

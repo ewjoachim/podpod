@@ -1,4 +1,4 @@
-"""Database models. See docs/DESIGN.md §7 for the full schema and the reasoning.
+"""Database models.
 
 Rules: every relationship is ``lazy="raise"`` (async SQLAlchemy can't lazy-load; this makes a
 forgotten eager load fail loudly). Ids are UUIDv7 strings (time-sortable).
@@ -7,7 +7,7 @@ forgotten eager load fail loudly). Ids are UUIDv7 strings (time-sortable).
 import datetime as dt
 import uuid
 
-from sqlalchemy import Boolean, ForeignKey, Index, MetaData, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, MetaData, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from podpod.db import UTCDateTime, utcnow
@@ -156,7 +156,7 @@ class Episode(Base):
     itunes_season: Mapped[int | None]
     episode_type: Mapped[str | None]  # full | trailer | bonus
     feed_index: Mapped[int]  # position in the feed document at last fetch (0 = first)
-    part_index: Mapped[int | None]  # "2" of "2/4" (§4.4, filled by group detection)
+    part_index: Mapped[int | None]  # "2" of "2/4", filled by feeds.groups
     part_total: Mapped[int | None]
     group_key: Mapped[str | None]
     link: Mapped[str | None]
@@ -178,7 +178,7 @@ class Subscription(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), index=True)
     feed_id: Mapped[str] = mapped_column(ForeignKey("feed.id"), index=True)
     rank: Mapped[str]  # fractional index (podpod.ranking)
-    pivot_at: Mapped[dt.datetime | None]  # §4.3; NULL = the beginning
+    pivot_at: Mapped[dt.datetime | None]  # NULL = the beginning
     oldest_at: Mapped[dt.datetime | None]  # age limit before the pivot; NULL = none
     subscribed_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
     filters_json: Mapped[str] = mapped_column(Text, default="[]")
@@ -190,3 +190,26 @@ class Subscription(Base):
     updated_at: Mapped[dt.datetime] = mapped_column(default=utcnow, onupdate=utcnow)
 
     feed: Mapped[Feed] = relationship(lazy="raise")
+
+
+class EpisodeState(Base):
+    """What a user did with an episode. No row = never touched."""
+
+    __tablename__ = "episode_state"
+    __table_args__ = (
+        CheckConstraint("status IN ('played', 'dismissed')", name="status"),
+        CheckConstraint("status_source IN ('completed', 'manual')", name="status_source"),
+    )
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), primary_key=True)
+    episode_id: Mapped[str] = mapped_column(
+        ForeignKey("episode.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    # position_at and status_at are when it happened on the device: the latest wins.
+    position_s: Mapped[float] = mapped_column(default=0)
+    position_at: Mapped[dt.datetime | None]
+    listened_s: Mapped[float] = mapped_column(default=0)
+    last_played_at: Mapped[dt.datetime | None]
+    status: Mapped[str | None]  # NULL = open
+    status_source: Mapped[str | None]
+    status_at: Mapped[dt.datetime | None]

@@ -12,7 +12,8 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from podpod import jobs
-from podpod.api import admin, me, subscriptions
+from podpod.api import admin, episodes, me, search, subscriptions
+from podpod.audio import AudioStore
 from podpod.auth import routes as auth_routes
 from podpod.db import make_engine, make_sessionmaker
 from podpod.net.guard import make_client
@@ -49,11 +50,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.sessionmaker = make_sessionmaker(engine)
         # Every outgoing fetch of a user-supplied URL goes through the SSRF guard.
         app.state.http = getattr(app.state, "http", None) or make_client()
+        app.state.audio = AudioStore(settings.audio_dir, app.state.sessionmaker, app.state.http)
         try:
             async with anyio.create_task_group() as tg:
                 if settings.background_jobs:
                     every = dt.timedelta(minutes=settings.feed_refresh_minutes)
-                    tg.start_soon(jobs.run_forever, app.state.sessionmaker, app.state.http, every)
+                    maker, store = app.state.sessionmaker, app.state.audio
+                    tg.start_soon(
+                        jobs.run_forever, lambda: jobs.refresh_due_feeds(maker, app.state.http, every)
+                    )
+                    tg.start_soon(jobs.run_forever, lambda: jobs.prefetch_audio(maker, store))
                 yield
                 tg.cancel_scope.cancel()
         finally:
@@ -86,6 +92,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(me.router)
     app.include_router(admin.router)
     app.include_router(subscriptions.router)
+    app.include_router(episodes.router)
+    app.include_router(search.router)
 
     if settings.static_dir is not None:
         app.mount("/", SPAStaticFiles(directory=settings.static_dir, html=True), name="web")

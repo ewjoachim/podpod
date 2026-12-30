@@ -245,3 +245,16 @@ async def test_order_and_move(make_account, web: FakeWeb) -> None:
 
     assert (await me.client.delete(f"/api/subscriptions/{ids[1]}")).status_code == 204
     assert titles((await me.client.get("/api/subscriptions")).json()) == ["a", "c"]
+
+
+async def test_playback_settings(make_account, web: FakeWeb) -> None:
+    web.add(FEED, three_episodes())
+    me = await make_account()
+    sub = (await me.client.post("/api/subscriptions", json={"url": FEED})).json()
+    path = f"/api/subscriptions/{sub['id']}"
+    await me.client.patch(path, json={"trim_start_s": 30, "speed": 1.5})
+    item = (await me.client.get("/api/stack")).json()["items"][0]
+    assert (item["trim_start_s"], item["trim_end_s"], item["speed"]) == (30, 0, 1.5)
+    patched = (await me.client.patch(path, json={"speed": None})).json()
+    assert patched["speed"] is None and patched["trim_start_s"] == 30
+    assert (await me.client.patch(path, json={"speed": 9})).status_code == 422
