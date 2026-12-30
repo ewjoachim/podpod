@@ -161,6 +161,10 @@
             ],
             "title": "Last Played At"
           },
+          "left_out": {
+            "title": "Left Out",
+            "type": "boolean"
+          },
           "link": {
             "anyOf": [
               {
@@ -219,6 +223,7 @@
           "link",
           "gone_from_feed",
           "side",
+          "left_out",
           "status",
           "position_s",
           "listened_s",
@@ -316,6 +321,61 @@
           "last_error"
         ],
         "title": "FeedOut",
+        "type": "object"
+      },
+      "Filters": {
+        "description": "An episode has to pass all of them.",
+        "properties": {
+          "max_duration_s": {
+            "anyOf": [
+              {
+                "maximum": 604800.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Duration S"
+          },
+          "min_duration_s": {
+            "anyOf": [
+              {
+                "maximum": 604800.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Duration S"
+          },
+          "only": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Only",
+            "type": "array"
+          },
+          "skip": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Skip",
+            "type": "array"
+          }
+        },
+        "title": "Filters",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -1035,6 +1095,9 @@
           "feed": {
             "$ref": "#/components/schemas/FeedOut"
           },
+          "filters": {
+            "$ref": "#/components/schemas/Filters"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -1097,6 +1160,7 @@
           "trim_end_s",
           "speed",
           "paused",
+          "filters",
           "subscribed_at",
           "episode_count",
           "new_count"
@@ -1107,6 +1171,16 @@
       "SubscriptionPatch": {
         "description": "Only the fields that are sent change. Null is a value for the pivot and the speed.",
         "properties": {
+          "filters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Filters"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "paused": {
             "anyOf": [
               {

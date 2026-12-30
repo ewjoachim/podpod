@@ -58,6 +58,14 @@
     const { valueAsNumber } = event.currentTarget;
     return Math.min(600, Math.max(0, Math.round(valueAsNumber || 0)));
   };
+  const words = (event: Changed): string[] => event.currentTarget.value.split(',').map((w) => w.trim()).filter(Boolean);
+  const minutes = (event: Changed): number | null => Math.round(event.currentTarget.valueAsNumber * 60) || null;
+  const toMinutes = (s?: number | null): number | '' => (s ? s / 60 : '');
+  /** They're saved together, so each change waits for the one before. */
+  let saving = Promise.resolve();
+  function filter(change: Partial<Subscription['filters']>): void {
+    saving = saving.then(() => patch({ filters: { ...sub!.filters, ...change } }));
+  }
   // <input type="date"> wants YYYY-MM-DD, which is how Swedish writes dates.
   const toInput = (iso?: string | null): string => (iso ? new Date(iso).toLocaleDateString('sv-SE') : '');
   const fromInput = ({ currentTarget: { value } }: Changed): string | null =>
@@ -81,6 +89,28 @@
           {#if !sub.pivot_at}<br /><span class="muted small">All episodes are considered “new”</span>{/if}
         </span>
         <input type="date" value={toInput(sub.pivot_at)} onchange={(e) => patch({ pivot_at: fromInput(e) })} />
+      </label>
+    </div>
+
+    <h2 class="small muted">Filters</h2>
+    <div class="card fields">
+      <label>
+        <span>Only titles with</span>
+        <input type="text" placeholder="Full show" value={sub.filters.only?.join(', ')} onchange={(e) => filter({ only: words(e) })} />
+      </label>
+      <label>
+        <span>Skip titles with</span>
+        <input type="text" placeholder="Best-of, Rerun" value={sub.filters.skip?.join(', ')} onchange={(e) => filter({ skip: words(e) })} />
+      </label>
+      <label>
+        <span class="grow">Longer than</span>
+        <input type="number" inputmode="numeric" min="0" value={toMinutes(sub.filters.min_duration_s)} onchange={(e) => filter({ min_duration_s: minutes(e) })} />
+        min
+      </label>
+      <label>
+        <span class="grow">Shorter than</span>
+        <input type="number" inputmode="numeric" min="0" value={toMinutes(sub.filters.max_duration_s)} onchange={(e) => filter({ max_duration_s: minutes(e) })} />
+        min
       </label>
     </div>
 

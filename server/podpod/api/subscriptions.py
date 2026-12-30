@@ -1,5 +1,6 @@
 """Subscriptions: add a feed, list, reorder, change settings, list a feed's episodes."""
 
+import collections
 import datetime as dt
 from typing import Annotated, Literal
 
@@ -8,7 +9,7 @@ import pydantic
 import sqlalchemy as sa
 from sqlalchemy import orm
 
-from podpod import db, deps, models, ranking, stack
+from podpod import db, deps, filtering, models, ranking, stack
 from podpod.api import episodes
 from podpod.auth import sessions
 from podpod.feeds import refresh
@@ -36,6 +37,7 @@ class SubscriptionOut(pydantic.BaseModel):
     trim_end_s: int
     speed: float | None
     paused: bool
+    filters: filtering.Filters
     subscribed_at: dt.datetime
     episode_count: int
     new_count: int
@@ -55,6 +57,7 @@ class SubscriptionPatch(pydantic.BaseModel):
     trim_start_s: Annotated[int | None, pydantic.Field(ge=0, le=600)] = None
     trim_end_s: Annotated[int | None, pydantic.Field(ge=0, le=600)] = None
     speed: Annotated[float | None, pydantic.Field(ge=0.5, le=3)] = None
+    filters: filtering.Filters | None = None  # replaces all of them
 
 
 class Move(pydantic.BaseModel):
@@ -73,6 +76,7 @@ class EpisodeOut(pydantic.BaseModel):
     link: str | None
     gone_from_feed: bool
     side: stack.Side
+    left_out: bool
     status: episodes.EpisodeStatus
     position_s: float
     listened_s: float
@@ -87,7 +91,7 @@ async def _out(session: deps.DB, subs: list[models.Subscription]) -> list[Subscr
     )
     counts: dict[str, int] = {feed_id: n for feed_id, n in rows}
     rows = await session.execute(
-        sa.select(models.Subscription.id, sa.func.count())
+        sa.select(models.Subscription.id, models.Episode.title, models.Episode.duration_s)
         .join(models.Episode, models.Episode.feed_id == models.Subscription.feed_id)
         .outerjoin(
             models.EpisodeState,
@@ -105,9 +109,13 @@ async def _out(session: deps.DB, subs: list[models.Subscription]) -> list[Subscr
                 models.Episode.pub_date >= models.Subscription.pivot_at,
             ),
         )
-        .group_by(models.Subscription.id)
     )
-    new_counts: dict[str, int] = {subscription_id: n for subscription_id, n in rows}
+    rules = {s.id: filtering.Filters.model_validate_json(s.filters_json) for s in subs}
+    new_counts = collections.Counter(
+        subscription_id
+        for subscription_id, title, duration_s in rows
+        if not rules[subscription_id].leave_out(title, duration_s)
+    )
     return [
         SubscriptionOut(
             id=s.id,
@@ -118,9 +126,10 @@ async def _out(session: deps.DB, subs: list[models.Subscription]) -> list[Subscr
             trim_end_s=s.trim_end_s,
             speed=s.speed,
             paused=s.paused,
+            filters=rules[s.id],
             subscribed_at=s.subscribed_at,
             episode_count=counts.get(s.feed_id, 0),
-            new_count=new_counts.get(s.id, 0),
+            new_count=new_counts[s.id],
         )
         for s in subs
     ]
@@ -199,6 +208,8 @@ async def update_subscription(
         sub.trim_start_s = patch.trim_start_s
     if patch.trim_end_s is not None:
         sub.trim_end_s = patch.trim_end_s
+    if patch.filters is not None:
+        sub.filters_json = patch.filters.model_dump_json()
     await session.flush()
     return (await _out(session, [sub]))[0]
 
@@ -270,6 +281,7 @@ async def list_episodes(
         )
     }
     sides = {e.id: stack.side_of(e.pub_date, sub.pivot_at) for e in oldest_first}
+    rules = filtering.Filters.model_validate_json(sub.filters_json)
     new = [e for e in oldest_first if sides[e.id] == "new"]
     before = [e for e in reversed(oldest_first) if sides[e.id] != "new"]
     return [
@@ -285,6 +297,7 @@ async def list_episodes(
             link=e.link,
             gone_from_feed=e.gone_from_feed_at is not None,
             side=sides[e.id],
+            left_out=rules.leave_out(e.title, e.duration_s),
             status=episodes.episode_status(states.get(e.id)),
             position_s=states[e.id].position_s if e.id in states else 0,
             listened_s=states[e.id].listened_s if e.id in states else 0,

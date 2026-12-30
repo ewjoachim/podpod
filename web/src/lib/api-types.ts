@@ -341,6 +341,8 @@ export interface components {
             itunes_season: number | null;
             /** Last Played At */
             last_played_at: string | null;
+            /** Left Out */
+            left_out: boolean;
             /** Link */
             link: string | null;
             /** Listened S */
@@ -383,6 +385,26 @@ export interface components {
             title: string | null;
             /** Url */
             url: string;
+        };
+        /**
+         * Filters
+         * @description An episode has to pass all of them.
+         */
+        Filters: {
+            /** Max Duration S */
+            max_duration_s?: number | null;
+            /** Min Duration S */
+            min_duration_s?: number | null;
+            /**
+             * Only
+             * @default []
+             */
+            only?: string[];
+            /**
+             * Skip
+             * @default []
+             */
+            skip?: string[];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -611,6 +633,7 @@ export interface components {
             /** Episode Count */
             episode_count: number;
             feed: components["schemas"]["FeedOut"];
+            filters: components["schemas"]["Filters"];
             /** Id */
             id: string;
             /** New Count */
@@ -638,6 +661,7 @@ export interface components {
          * @description Only the fields that are sent change. Null is a value for the pivot and the speed.
          */
         SubscriptionPatch: {
+            filters?: components["schemas"]["Filters"] | null;
             /** Paused */
             paused?: boolean | null;
             /** Pivot At */
