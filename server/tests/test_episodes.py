@@ -99,7 +99,7 @@ async def test_latest_position_wins_and_replays_are_harmless(me: Listener) -> No
 
 async def test_undo(me: Listener) -> None:
     await me.patch("a1", 9, position_s=100, listened_s=100)
-    assert (await me.patch("a1", 8, status="dismissed"))["status"] == "dismissed"
+    assert (await me.patch("a1", 8, status="played"))["status"] == "played"
     assert "a1" not in await me.stack()
     me.items["a1"] = {
         "episode_id": (await me.client.get(f"/api/subscriptions/{me.a}/episodes")).json()[0]["id"]
@@ -193,11 +193,11 @@ def test_listening_time_never_goes_down() -> None:
 
 
 def test_a_clock_that_is_ahead_does_not_win_forever() -> None:
-    state = patched((-60, {"status": "dismissed"}), (0, {"status": "open"}))
+    state = patched((-60, {"status": "played"}), (0, {"status": "open"}))
     assert (state.status, state.status_at) == (None, NOW)
 
 
-@pytest.mark.parametrize(("status", "position_s"), [("completed", 0), ("played", 500), ("dismissed", 500)])
+@pytest.mark.parametrize(("status", "position_s"), [("completed", 0), ("played", 500)])
 def test_reopening_starts_over_only_after_finishing(status: str, position_s: float) -> None:
     state = patched((3, {"position_s": 500}), (2, {"status": status}), (1, {"status": "open"}))
     assert (state.status, state.position_s) == (None, position_s)

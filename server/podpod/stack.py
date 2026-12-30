@@ -115,8 +115,10 @@ def build_stack(
         by_show[e.show_id].append(e)
     ranked = sorted((_Show(s, by_show[s.id]) for s in shows), key=lambda s: s.rank)
 
-    # Dismissing an episode also takes back having picked its show.
-    played = [e for s in ranked for e in by_show[s.id] if _started(e) and e.status != "dismissed"]
+    # Marking an episode as played by hand also takes back having picked its show.
+    played = [
+        e for s in ranked for e in by_show[s.id] if _started(e) and (e.status is None or e.completed_at)
+    ]
     last_played = max(played, key=_recently_played, default=None)
     asked = sorted(
         (play_next_at, e.id, e)

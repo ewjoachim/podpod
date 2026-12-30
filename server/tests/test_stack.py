@@ -99,12 +99,12 @@ def test_sampled_shows_come_by_rank_after_the_last_one() -> None:
     assert w.stack() == "T1 T2 C1 C2 h9 S1 S2 t9 c9 h8 t8 c8 h7 t7 c7"
 
 
-def test_dismissing_a_sample_goes_back_to_the_previous_show() -> None:
+def test_marking_a_sample_as_played_goes_back_to_the_previous_show() -> None:
     w = World(story=2)
     w.finish("S1")
     w.play("C1")
     assert w.stack().startswith("C1 C2 T1 T2 S2 ")
-    w.update("C1", status="dismissed")
+    w.update("C1", status="played")
     assert w.stack().startswith("S2 T1 T2 C2 ")
 
 

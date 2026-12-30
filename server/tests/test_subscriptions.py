@@ -104,7 +104,7 @@ async def test_new_episodes_are_counted(make_account, web: fakeweb.FakeWeb) -> N
     episodes = {e["title"]: e for e in (await me.client.get(f"{path}/episodes")).json()}
     at = db.utcnow().isoformat()
     await me.client.patch(
-        f"/api/episodes/{episodes['Ep 3']['id']}/state", json={"at": at, "status": "dismissed"}
+        f"/api/episodes/{episodes['Ep 3']['id']}/state", json={"at": at, "status": "played"}
     )
     patched = await me.client.patch(path, json={"pivot_at": episodes["Ep 2"]["pub_date"]})
     assert patched.json()["new_count"] == 1

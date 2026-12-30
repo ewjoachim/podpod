@@ -59,10 +59,10 @@ def test_marking_several_as_played(podcast: sync_api.Page, first: str, last: str
     listening.wait_for_stack(page, lambda stack: {"Tech 1", "Tech 2", "Tech 3", "Tech 4"} <= stack.keys())
 
 
-def test_putting_a_dismissed_episode_back(podcast: sync_api.Page) -> None:
+def test_putting_a_played_episode_back(podcast: sync_api.Page) -> None:
     page = podcast
-    pill = page.get_by_text("Dismissed", exact=True)
-    listening.choose(page, "Tech 2", "Dismiss")
+    pill = page.get_by_text("Played", exact=True)
+    listening.choose(page, "Tech 2", "Mark as played")
     sync_api.expect(pill).to_be_visible()
     listening.wait_for_stack(page, lambda stack: "Tech 2" not in stack)
     listening.choose(page, "Tech 2", "Put back")

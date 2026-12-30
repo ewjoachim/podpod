@@ -361,7 +361,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "open" | "completed" | "played" | "dismissed";
+            status: "open" | "completed" | "played";
             /** Title */
             title: string;
         };
@@ -574,7 +574,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "open" | "completed" | "played" | "dismissed";
+            status: "open" | "completed" | "played";
         };
         /**
          * StatePatch
@@ -593,7 +593,7 @@ export interface components {
             /** Position S */
             position_s?: number | null;
             /** Status */
-            status?: ("open" | "completed" | "played" | "dismissed") | null;
+            status?: ("open" | "completed" | "played") | null;
         };
         /** SubscriptionCreate */
         SubscriptionCreate: {

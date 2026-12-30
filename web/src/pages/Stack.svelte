@@ -5,7 +5,7 @@
   import EpisodeRow from '../lib/EpisodeRow.svelte';
   import InstallNote from '../lib/InstallNote.svelte';
   import Link from '../lib/Link.svelte';
-  import { dismiss, last, playNextAction, reopen } from '../lib/marks.svelte';
+  import { markPlayed, last, playNextAction, reopen } from '../lib/marks.svelte';
   import type { Action } from '../lib/MenuButton.svelte';
   import PlayerCard from '../lib/PlayerCard.svelte';
   import { left, play, refresh, upFirst } from '../lib/player.svelte';
@@ -52,7 +52,7 @@
   const actions = (item: StackItem): Action[] => [
     { label: 'Play now', run: () => play(item) },
     playNextAction(item),
-    { label: 'Dismiss', run: () => dismiss(item) },
+    { label: 'Mark as played', run: () => markPlayed(item) },
   ];
   const progress = (item: StackItem): string =>
     [item.section === 'next' && 'Play next', item.position_s > 0 && `${duration(Math.max(60, left(item)))} left`]
@@ -63,10 +63,10 @@
 <main>
   <h1>Up next</h1>
   <InstallNote />
-  {#if last.dismissed}
+  {#if last.played}
     <p class="notice row">
-      <span class="grow">Dismissed: {last.dismissed.title}</span>
-      <button class="link" onclick={() => reopen(last.dismissed!.episode_id)}>Undo</button>
+      <span class="grow">Marked as played: {last.played.title}</span>
+      <button class="link" onclick={() => reopen(last.played!.episode_id)}>Undo</button>
     </p>
   {/if}
   {#if first && !wide.current}<PlayerCard episode={first} />{/if}

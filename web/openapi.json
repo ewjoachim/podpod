@@ -197,8 +197,7 @@
             "enum": [
               "open",
               "completed",
-              "played",
-              "dismissed"
+              "played"
             ],
             "title": "Status",
             "type": "string"
@@ -923,8 +922,7 @@
             "enum": [
               "open",
               "completed",
-              "played",
-              "dismissed"
+              "played"
             ],
             "title": "Status",
             "type": "string"
@@ -987,8 +985,7 @@
                 "enum": [
                   "open",
                   "completed",
-                  "played",
-                  "dismissed"
+                  "played"
                 ],
                 "type": "string"
               },

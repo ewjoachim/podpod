@@ -13,7 +13,7 @@ from podpod.auth import sessions
 
 router = fastapi.APIRouter(prefix="/api", tags=["episodes"])
 
-EpisodeStatus = Literal["open", "completed", "played", "dismissed"]
+EpisodeStatus = Literal["open", "completed", "played"]
 
 
 class StackItem(pydantic.BaseModel):
@@ -57,8 +57,6 @@ class StatePatch(pydantic.BaseModel):
 def episode_status(state: models.EpisodeState | None) -> EpisodeStatus:
     if state is None or state.status is None:
         return "open"
-    if state.status == "dismissed":
-        return "dismissed"
     return "completed" if state.status_source == "completed" else "played"
 
 
@@ -190,7 +188,7 @@ def apply_patch(state: models.EpisodeState, patch: StatePatch, *, now: dt.dateti
             # Listening again from the start, not from the last second.
             state.position_s = state.listened_s = 0
             state.position_at = at
-        state.status = {"open": None, "completed": "played"}.get(patch.status, patch.status)
+        state.status = None if patch.status == "open" else "played"
         state.status_source = (
             None if patch.status == "open" else "completed" if patch.status == "completed" else "manual"
         )

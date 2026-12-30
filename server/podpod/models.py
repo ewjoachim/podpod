@@ -196,7 +196,7 @@ class EpisodeState(Base):
 
     __tablename__ = "episode_state"
     __table_args__ = (
-        sa.CheckConstraint("status IN ('played', 'dismissed')", name="status"),
+        sa.CheckConstraint("status IN ('played')", name="status"),
         sa.CheckConstraint("status_source IN ('completed', 'manual')", name="status_source"),
     )
 

@@ -5,7 +5,7 @@
   import EpisodeRow from '../lib/EpisodeRow.svelte';
   import Icon from '../lib/Icon.svelte';
   import Link from '../lib/Link.svelte';
-  import { dismiss, playNextAction, reopen } from '../lib/marks.svelte';
+  import { markPlayed, playNextAction, reopen } from '../lib/marks.svelte';
   import type { Action } from '../lib/MenuButton.svelte';
   import { recordAll } from '../lib/outbox';
   import PivotPicker from '../lib/PivotPicker.svelte';
@@ -85,7 +85,7 @@
       playNow,
       ...(ep.is_video || sub!.paused ? [] : [playNext]),
       { label: 'Mark several as played', run: () => markFrom(ep) },
-      { label: 'Dismiss', run: () => dismiss(episode).then(load) },
+      { label: 'Mark as played', run: () => markPlayed(episode).then(load) },
     ];
   }
 
@@ -113,7 +113,7 @@
     note={note(ep)}
     dashed={ep.side !== 'new'}
     dim={ep.is_video || ep.status !== 'open'}
-    pill={ep.status === 'open' ? undefined : ep.status === 'dismissed' ? 'Dismissed' : 'Played'}
+    pill={ep.status === 'open' ? undefined : 'Played'}
     {first}
     {last}
   />

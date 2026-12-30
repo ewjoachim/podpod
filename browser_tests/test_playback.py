@@ -62,7 +62,7 @@ def test_marks_made_offline_are_sent_later(page: sync_api.Page, context: sync_ap
     page.goto("/")
     listening.expect_order(page, "Tech 1")
     context.set_offline(True)
-    listening.choose(page, "Tech 2", "Dismiss")
+    listening.choose(page, "Tech 2", "Mark as played")
     listening.expect_order(page, "Tech 1", "Tech 3")
     context.set_offline(False)
     listening.wait_for_stack(page, lambda stack: "Tech 2" not in stack)
@@ -79,7 +79,7 @@ def test_back_online_while_an_attempt_is_failing(page: sync_api.Page) -> None:
 
     page.route("**/api/episodes/*/state", fail, times=2)
     listening.player(page).get_by_role("button", name="More").click()
-    page.get_by_role("menuitem", name="Dismiss").click()
+    page.get_by_role("menuitem", name="Mark as played").click()
     deadline = time.monotonic() + 10
     while len(attempts) < 2:
         assert time.monotonic() < deadline
