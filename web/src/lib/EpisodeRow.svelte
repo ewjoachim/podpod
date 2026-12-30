@@ -16,12 +16,13 @@
     hue: string;
     time?: string;
     note?: string;
+    pill?: string;
     dashed?: boolean;
     dim?: boolean;
     first?: boolean;
     last?: boolean;
   };
-  let { episode, actions, inline, onpick, picked, hue, time, note, dashed, dim, first, last }: Props = $props();
+  let { episode, actions, inline, onpick, picked, hue, time, note, pill, dashed, dim, first, last }: Props = $props();
 
   let current = $derived(player.episode?.episode_id === episode.episode_id);
 </script>
@@ -52,5 +53,6 @@
     <span class="ellipsis">{episode.title}</span>
     {#if note}<span class="ellipsis muted small">{note}</span>{/if}
   </span>
+  {#if pill}<span class="pill small">{pill}</span>{/if}
   {#if downloads.has(episode.episode_id)}<span class="muted"><Icon name="saved" size={16} label="On this device" /></span>{/if}
 {/snippet}
