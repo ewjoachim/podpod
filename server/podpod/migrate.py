@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from alembic import command
-from alembic.config import Config
+lazy from alembic import command
+lazy from alembic.config import Config
 
 MIGRATIONS = Path(__file__).parent / "migrations"
 

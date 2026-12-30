@@ -7,9 +7,9 @@ import sys
 
 from podpod.auth.invites import create_invite
 from podpod.db import make_engine, make_sessionmaker, session_scope
+from podpod.migrate import upgrade
 from podpod.settings import Settings, get_settings
 lazy from podpod.main import create_app
-lazy from podpod.migrate import upgrade
 
 
 async def _create_invite(*, admin: bool, days: int | None, note: str | None) -> str:
