@@ -1,7 +1,7 @@
 <script lang="ts">
   import { flip } from 'svelte/animate';
   import { fromAction } from 'svelte/attachments';
-  import { dragHandle, dragHandleZone, type DndEvent } from 'svelte-dnd-action';
+  import { dragHandle, dragHandleZone, TRIGGERS, type DndEvent } from 'svelte-dnd-action';
   import { api, errorMessage, type Me, type Subscription } from '../lib/api';
   import Artwork from '../lib/Artwork.svelte';
   import { hue } from '../lib/colors';
@@ -28,6 +28,12 @@
   $effect(() => {
     load();
   });
+
+  /** Outside of the list, the podcast stays at its last place instead of going back to the first one. */
+  function drag({ detail }: CustomEvent<DndEvent<Subscription>>): void {
+    const left: string[] = [TRIGGERS.DRAGGED_LEFT, TRIGGERS.DRAGGED_LEFT_ALL];
+    if (!left.includes(detail.info.trigger)) subs = detail.items;
+  }
 
   async function drop({ detail }: CustomEvent<DndEvent<Subscription>>): Promise<void> {
     subs = detail.items;
@@ -65,7 +71,7 @@
       class="shows"
       aria-label="Your order"
       {@attach fromAction(dragHandleZone<Subscription>, () => ({ items: subs, flipDurationMs: FLIP_MS, dropTargetStyle: {} }))}
-      onconsider={(e) => (subs = e.detail.items)}
+      onconsider={drag}
       onfinalize={drop}
     >
       {#each subs as sub, i (sub.id)}

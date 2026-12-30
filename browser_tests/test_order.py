@@ -35,17 +35,19 @@ def drag_with_finger(page: sync_api.Page, x: float, ys: list[float]) -> None:
     device.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
 
 
+@pytest.mark.parametrize("past_the_end", [-10, 150])
 @pytest.mark.parametrize("drag", [drag_with_mouse, drag_with_finger])
 def test_dragging_the_first_podcast_to_the_end(
     page: sync_api.Page,
     shows: sync_api.Locator,
     drag: collections.abc.Callable[[sync_api.Page, float, list[float]], None],
+    past_the_end: int,
 ) -> None:
     before = names(shows)
     start = shows.first.get_by_role("button").bounding_box()
     end = shows.last.bounding_box()
     assert start and end
-    top, bottom = start["y"] + start["height"] / 2, end["y"] + end["height"]
+    top, bottom = start["y"] + start["height"] / 2, end["y"] + end["height"] + past_the_end
     with page.expect_response("**/move"):
         drag(page, start["x"] + start["width"] / 2, [top + (bottom - top) * n / 20 for n in range(21)])
     page.reload()
