@@ -1,6 +1,6 @@
 {
-  "name": "podpod",
-  "short_name": "podpod",
+  "name": "PodPod",
+  "short_name": "PodPod",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

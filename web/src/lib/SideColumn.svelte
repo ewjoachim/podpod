@@ -12,7 +12,7 @@
 </script>
 
 <aside class="side">
-  <p class="row brand"><img src={logo} alt="" width="40" height="40" /> podpod</p>
+  <p class="row brand"><img src={logo} alt="" width="40" height="40" /> PodPod</p>
   <nav>
     <Link href="/" current={page === 'stack'}>Up next</Link>
     <Link href="/subscriptions" current={page !== 'stack' && page !== 'admin'}>Podcasts</Link>

@@ -14,7 +14,7 @@
 </script>
 
 <main class="narrow">
-  <img class="logo" src={logo} alt="podpod" />
+  <img class="logo" src={logo} alt="PodPod" />
   {#if error}
     <p class="notice error">{messages[error] ?? messages.login_failed}</p>
   {/if}
