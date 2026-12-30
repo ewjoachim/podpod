@@ -8,7 +8,16 @@ from playwright import sync_api
 
 
 def titles(page: sync_api.Page) -> sync_api.Locator:
-    return page.locator("ul.episodes li")
+    """In listening order: the one in the player, then the list."""
+    return page.locator(".player-card .title, ul.episodes .episode .grow > :first-child")
+
+
+def choose(page: sync_api.Page, title: str, action: str) -> None:
+    """Pick an action in an episode's menu."""
+    page.locator("ul.episodes li").filter(has=page.get_by_text(title, exact=True)).get_by_role(
+        "button"
+    ).click()
+    page.get_by_role("menuitem", name=action).click()
 
 
 def player(page: sync_api.Page) -> sync_api.Locator:
@@ -16,7 +25,10 @@ def player(page: sync_api.Page) -> sync_api.Locator:
 
 
 def play(page: sync_api.Page, title: str) -> None:
-    page.get_by_role("button", name=f"Play {title}", exact=True).click()
+    if titles(page).first.inner_text() == title:
+        player(page).get_by_role("button", name=f"Play {title}", exact=True).click()
+    else:
+        choose(page, title, "Play now")
     wait_for_position(page, 0.5)
 
 

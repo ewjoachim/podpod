@@ -41,6 +41,14 @@ export const fromEpisode = (ep: Episode, { feed, trim_start_s, trim_end_s, speed
   artwork_url: feed.artwork_url,
 });
 
+/** How long the rest of an episode takes, at its podcast's speed and without the skipped parts. */
+export function left(episode: Playable): number {
+  const loaded = player.episode?.episode_id === episode.episode_id;
+  const total = (loaded && player.duration) || episode.duration_s || 0;
+  const from = Math.max(loaded ? player.position : episode.position_s, episode.trim_start_s);
+  return Math.max(0, total - episode.trim_end_s - from) / (episode.speed ?? 1);
+}
+
 export function play(episode: Playable): void {
   if (player.episode?.episode_id !== episode.episode_id) {
     leave();

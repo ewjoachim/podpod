@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, errorMessage, type AdminUser, type Invite, type InviteCreated, type Me } from '../lib/api';
+  import PageTitle from '../lib/PageTitle.svelte';
 
   let { me }: { me: Me } = $props();
 
@@ -64,7 +65,7 @@
 </script>
 
 <main>
-  <h1>Admin</h1>
+  <PageTitle title="Admin" back="/subscriptions" />
   {#if error}<p class="notice error">{error}</p>{/if}
 
   <section>

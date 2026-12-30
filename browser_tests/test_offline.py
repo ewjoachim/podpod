@@ -23,7 +23,7 @@ def installed(page: sync_api.Page) -> sync_api.Page:
         window.matchMedia = (q) => (q.includes('standalone') ? { matches: true } : matchMedia(q));
     """)
     page.goto("/")
-    sync_api.expect(listening.titles(page).filter(has_text="on this device")).to_have_count(EPISODES)
+    sync_api.expect(page.get_by_role("img", name="On this device")).to_have_count(EPISODES)
     page.evaluate("navigator.serviceWorker.ready.then(() => true)")
     return page
 
@@ -51,6 +51,7 @@ def test_listening_without_a_network(
 def test_signing_out_clears_the_device(installed: sync_api.Page) -> None:
     page = installed
     assert page.evaluate(SAVED_EPISODES) == EPISODES
+    page.get_by_role("link", name="Podcasts").click()
     page.get_by_role("button", name="Sign out").click()
     page.wait_for_url("**/login")
     assert page.evaluate(SAVED_EPISODES) == 0

@@ -2,15 +2,22 @@ import { player, refresh, stop } from './player.svelte';
 import { record } from './outbox';
 import { drop } from './stack.svelte';
 
-type Mark = 'played' | 'dismissed' | 'open';
+type Marked = { episode_id: string; title: string };
 
-/** The last mark, so it can be undone. */
-export const lastMark = $state({ episodeId: null as string | null, title: '', mark: 'open' as Mark });
+/** The last dismissed episode, so it can be undone. */
+export const last = $state({ dismissed: null as Marked | null });
 
-export async function mark(episode: { episode_id: string; title: string }, as: Mark): Promise<void> {
-  if (as !== 'open' && player.episode?.episode_id === episode.episode_id) stop();
-  Object.assign(lastMark, { episodeId: as === 'open' ? null : episode.episode_id, title: episode.title, mark: as });
-  if (as !== 'open') drop(episode.episode_id);
-  await record(episode.episode_id, { status: as });
+export async function dismiss({ episode_id, title }: Marked): Promise<void> {
+  if (player.episode?.episode_id === episode_id) stop();
+  last.dismissed = { episode_id, title };
+  drop(episode_id);
+  await record(episode_id, { status: 'dismissed' });
+  await refresh();
+}
+
+/** Puts a finished or dismissed episode back in the stack. */
+export async function reopen(episodeId: string): Promise<void> {
+  if (last.dismissed?.episode_id === episodeId) last.dismissed = null;
+  await record(episodeId, { status: 'open' });
   await refresh();
 }
