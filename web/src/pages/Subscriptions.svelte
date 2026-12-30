@@ -5,10 +5,8 @@
   let subs: Subscription[] = $state([]);
   let error: string | null = $state(null);
   let adding = $state(false);
-  let form = $state({ url: '', mode: 'follow' as 'follow' | 'browse', start: 'now' as 'now' | 'all' });
+  let form = $state({ url: '', start: 'now' as 'now' | 'beginning' });
 
-  let follow = $derived(subs.filter((s) => s.mode === 'follow'));
-  let browse = $derived(subs.filter((s) => s.mode === 'browse'));
 
   async function load(): Promise<void> {
     const { data, error: e } = await api.GET('/api/subscriptions');
@@ -26,18 +24,18 @@
     const { error: e } = await api.POST('/api/subscriptions', { body: form });
     adding = false;
     if (e) return void (error = errorMessage(e));
-    form = { url: '', mode: 'follow', start: 'now' };
+    form = { url: '', start: 'now' };
     error = null;
     await load();
   }
 
-  /** Move within the follow list: one request, the server writes one row. */
+  /** Move within the list: one request, the server writes one row. */
   async function move(sub: Subscription, delta: -1 | 1): Promise<void> {
-    const i = follow.indexOf(sub);
+    const i = subs.indexOf(sub);
     const j = i + delta;
-    if (j < 0 || j >= follow.length) return;
+    if (j < 0 || j >= subs.length) return;
     // Moving up = placing after the item two above (or first); down = after the next one.
-    const after = delta === -1 ? (follow[j - 1]?.id ?? null) : follow[j]!.id;
+    const after = delta === -1 ? (subs[j - 1]?.id ?? null) : subs[j]!.id;
     await api.POST('/api/subscriptions/{subscription_id}/move', {
       params: { path: { subscription_id: sub.id } },
       body: { after_id: after },
@@ -55,38 +53,25 @@
       <button class="primary" disabled={adding}>{adding ? 'Adding…' : 'Add'}</button>
     </div>
     <div class="row muted">
-      <label><input type="radio" value="follow" bind:group={form.mode} /> Follow (in order)</label>
-      <label><input type="radio" value="browse" bind:group={form.mode} /> Browse (newest first)</label>
-      <span class="spacer"></span>
-      <label><input type="radio" value="now" bind:group={form.start} /> New episodes only</label>
-      <label><input type="radio" value="all" bind:group={form.start} /> Whole back catalog</label>
+      <label><input type="radio" value="now" bind:group={form.start} /> New episodes first, older ones as filler</label>
+      <label><input type="radio" value="beginning" bind:group={form.start} /> In order from the beginning</label>
     </div>
   </form>
   <p class="small"><Link href="/import">Import from Apple Podcasts or another app</Link></p>
   {#if error}<p class="notice error">{error}</p>{/if}
 
-  <h2>Follow</h2>
-  <p class="muted small">In this order, oldest episode first. Always ahead of browse.</p>
+  <h2>Your podcasts</h2>
+  <p class="muted small">New episodes play in this order. Older ones take turns when there's nothing new.</p>
   <ul class="subs">
-    {#each follow as sub, i (sub.id)}
+    {#each subs as sub, i (sub.id)}
       <li>
         <span class="rank">{i + 1}</span>
         {@render show(sub)}
         <span class="reorder">
           <button aria-label="Move up" disabled={i === 0} onclick={() => move(sub, -1)}>↑</button>
-          <button aria-label="Move down" disabled={i === follow.length - 1} onclick={() => move(sub, 1)}>↓</button>
+          <button aria-label="Move down" disabled={i === subs.length - 1} onclick={() => move(sub, 1)}>↓</button>
         </span>
       </li>
-    {:else}
-      <li class="muted">Nothing yet.</li>
-    {/each}
-  </ul>
-
-  <h2>Browse</h2>
-  <p class="muted small">Newest first, taking turns, when nothing you follow is waiting.</p>
-  <ul class="subs">
-    {#each browse as sub (sub.id)}
-      <li>{@render show(sub)}</li>
     {:else}
       <li class="muted">Nothing yet.</li>
     {/each}

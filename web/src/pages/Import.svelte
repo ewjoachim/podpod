@@ -35,7 +35,7 @@
       item.status = 'importing';
       try {
         const { data, error: e, response } = await api.POST('/api/subscriptions', {
-          body: { url: item.url!, mode: 'follow', start: 'now' },
+          body: { url: item.url!, start: 'now' },
         });
         item.sub = data;
         item.error = e && errorMessage(e);
@@ -56,7 +56,7 @@
 
   {#if importable.length}
     <p class="muted">
-      Followed in this order after your current podcasts, new episodes only. You can change that afterwards.
+      Added in this order after your current podcasts. New episodes come first, older ones when there's nothing new.
     </p>
     <div class="row">
       {#if running}

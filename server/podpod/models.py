@@ -7,7 +7,7 @@ forgotten eager load fail loudly). Ids are UUIDv7 strings (time-sortable).
 import datetime as dt
 import uuid
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, MetaData, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, ForeignKey, Index, MetaData, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from podpod.db import UTCDateTime, utcnow
@@ -172,21 +172,14 @@ class Episode(Base):
 
 class Subscription(Base):
     __tablename__ = "subscription"
-    __table_args__ = (
-        UniqueConstraint("user_id", "feed_id"),
-        CheckConstraint("mode IN ('follow', 'browse')", name="mode"),
-        CheckConstraint(
-            "sort_order IS NULL OR sort_order IN ('oldest_first', 'newest_first')", name="sort_order"
-        ),
-    )
+    __table_args__ = (UniqueConstraint("user_id", "feed_id"),)
 
     id: Mapped[str] = mapped_column(primary_key=True, default=new_id)
     user_id: Mapped[str] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), index=True)
     feed_id: Mapped[str] = mapped_column(ForeignKey("feed.id"), index=True)
-    mode: Mapped[str] = mapped_column(default="follow")
-    rank: Mapped[str]  # fractional index (podpod.ranking); only meaningful for follow
-    sort_order: Mapped[str | None]  # NULL = mode default (follow: oldest, browse: newest)
-    listen_from: Mapped[dt.datetime | None]  # NULL = whole back catalog
+    rank: Mapped[str]  # fractional index (podpod.ranking)
+    pivot_at: Mapped[dt.datetime | None]  # §4.3; NULL = the beginning
+    oldest_at: Mapped[dt.datetime | None]  # age limit before the pivot; NULL = none
     subscribed_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
     filters_json: Mapped[str] = mapped_column(Text, default="[]")
     trim_start_s: Mapped[int] = mapped_column(default=0)

@@ -55,30 +55,87 @@ def three_episodes() -> str:
 async def test_subscribe_and_list_episodes(make_account, web: FakeWeb) -> None:
     web.add(FEED, three_episodes(), etag='"v1"')
     me = await make_account()
-    created = await me.client.post("/api/subscriptions", json={"url": FEED, "start": "all"})
+    created = await me.client.post("/api/subscriptions", json={"url": FEED, "start": "beginning"})
     assert created.status_code == 201, created.text
     sub = created.json()
-    assert sub["feed"]["title"] == "Test Show" and sub["episode_count"] == 3 and sub["mode"] == "follow"
-    assert sub["listen_from"] is None
+    assert sub["feed"]["title"] == "Test Show" and sub["episode_count"] == 3
+    assert sub["pivot_at"] is None and sub["oldest_at"] is None
 
     episodes = (await me.client.get(f"/api/subscriptions/{sub['id']}/episodes")).json()
-    assert [e["title"] for e in episodes] == ["Ep 1", "Ep 2", "Ep 3"]  # follow: oldest first
-    newest = (
-        await me.client.get(f"/api/subscriptions/{sub['id']}/episodes", params={"order": "newest_first"})
-    ).json()
-    assert [e["title"] for e in newest] == ["Ep 3", "Ep 2", "Ep 1"]
+    assert [e["title"] for e in episodes] == ["Ep 1", "Ep 2", "Ep 3"]
 
     again = await me.client.post("/api/subscriptions", json={"url": FEED})
     assert again.status_code == 409
 
 
-async def test_start_now_marks_back_catalog(make_account, web: FakeWeb) -> None:
+async def test_pivot_and_age_limit(make_account, web: FakeWeb) -> None:
+    web.add(
+        FEED,
+        rss(
+            *(
+                item(f"Ep {n}", guid=f"g{n}", date=day(n), url=f"http://cdn.test/{n}.mp3")
+                for n in (5, 4, 3, 2, 1)
+            )
+        ),
+    )
+    me = await make_account()
+    sub = (await me.client.post("/api/subscriptions", json={"url": FEED, "start": "beginning"})).json()
+    path = f"/api/subscriptions/{sub['id']}"
+    dates = {e["title"]: e["pub_date"] for e in (await me.client.get(f"{path}/episodes")).json()}
+
+    async def listing() -> list[tuple[str, str]]:
+        return [(e["title"], e["side"]) for e in (await me.client.get(f"{path}/episodes")).json()]
+
+    patched = await me.client.patch(path, json={"pivot_at": dates["Ep 4"], "oldest_at": dates["Ep 2"]})
+    assert patched.status_code == 200, patched.text
+    assert await listing() == [
+        ("Ep 4", "new"),
+        ("Ep 5", "new"),
+        ("Ep 3", "old"),
+        ("Ep 2", "old"),
+        ("Ep 1", "too_old"),
+    ]
+
+    # A field that isn't sent stays; null clears it.
+    await me.client.patch(path, json={"paused": True})
+    assert (await listing())[0] == ("Ep 4", "new")
+    await me.client.patch(path, json={"oldest_at": None})
+    assert (await listing())[-1] == ("Ep 1", "old")
+    await me.client.patch(path, json={"pivot_at": None})
+    assert await listing() == [(f"Ep {n}", "new") for n in range(1, 6)]
+
+    naive = await me.client.patch(path, json={"pivot_at": "2026-01-01T00:00:00"})
+    assert naive.status_code == 422
+
+
+async def test_same_date_uses_episode_number(make_account, web: FakeWeb) -> None:
+    def part(n: int) -> str:
+        return item(
+            f"Part {n}",
+            guid=f"p{n}",
+            date=day(1),
+            url=f"http://cdn.test/p{n}.mp3",
+            extra=f"<itunes:episode>{n}</itunes:episode>",
+        )
+
+    web.add(FEED, rss(part(2), part(3), part(1)))
+    me = await make_account()
+    sub = (await me.client.post("/api/subscriptions", json={"url": FEED, "start": "beginning"})).json()
+    episodes = (await me.client.get(f"/api/subscriptions/{sub['id']}/episodes")).json()
+    assert [e["title"] for e in episodes] == ["Part 1", "Part 2", "Part 3"]
+
+
+async def test_start_now_puts_the_back_catalog_on_the_old_side(make_account, web: FakeWeb) -> None:
     web.add(FEED, three_episodes())
     me = await make_account()
     sub = (await me.client.post("/api/subscriptions", json={"url": FEED})).json()
-    assert sub["listen_from"] is not None
+    assert sub["pivot_at"] is not None
     episodes = (await me.client.get(f"/api/subscriptions/{sub['id']}/episodes")).json()
-    assert all(e["before_listen_from"] for e in episodes)
+    assert [(e["title"], e["side"]) for e in episodes] == [
+        ("Ep 3", "old"),
+        ("Ep 2", "old"),
+        ("Ep 1", "old"),
+    ]
 
 
 async def test_feed_is_shared_between_users(make_account, web: FakeWeb) -> None:
@@ -115,7 +172,7 @@ async def test_bad_urls_are_refused(make_account, web: FakeWeb, url: str, messag
 async def test_refresh_adds_updates_and_marks_gone(app: FastAPI, make_account, web: FakeWeb) -> None:
     web.add(FEED, three_episodes(), etag='"v1"')
     me = await make_account()
-    sub = (await me.client.post("/api/subscriptions", json={"url": FEED, "start": "all"})).json()
+    sub = (await me.client.post("/api/subscriptions", json={"url": FEED, "start": "beginning"})).json()
 
     # Nothing changed: the server answers 304 to our If-None-Match, and nothing is rewritten.
     await refresh_due_feeds(app.state.sessionmaker, app.state.http, days(-1))
@@ -166,7 +223,7 @@ async def test_temporary_redirect_keeps_the_url(make_account, web: FakeWeb) -> N
     assert sub["feed"]["url"] == FEED
 
 
-async def test_order_mode_and_move(make_account, web: FakeWeb) -> None:
+async def test_order_and_move(make_account, web: FakeWeb) -> None:
     me = await make_account()
     ids = []
     for name in "abc":
@@ -186,10 +243,5 @@ async def test_order_mode_and_move(make_account, web: FakeWeb) -> None:
     await me.client.post(f"/api/subscriptions/{ids[2]}/move", json={"after_id": ids[0]})
     assert titles((await me.client.get("/api/subscriptions")).json()) == ["a", "c", "b"]
 
-    # Browse subscriptions come after every follow one, whatever their rank.
-    patched = (await me.client.patch(f"/api/subscriptions/{ids[0]}", json={"mode": "browse"})).json()
-    assert patched["mode"] == "browse"
-    assert titles((await me.client.get("/api/subscriptions")).json()) == ["c", "b", "a"]
-
     assert (await me.client.delete(f"/api/subscriptions/{ids[1]}")).status_code == 204
-    assert titles((await me.client.get("/api/subscriptions")).json()) == ["c", "a"]
+    assert titles((await me.client.get("/api/subscriptions")).json()) == ["a", "c"]

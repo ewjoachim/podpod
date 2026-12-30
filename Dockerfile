@@ -43,7 +43,7 @@ USER 10001:10001
 VOLUME /data
 EXPOSE 8000
 
-# A failing check makes `podman auto-update` roll back to the previous image.
+# Lets the container host detect a bad image.
 # The slim base has no curl, so use Python's stdlib.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"
