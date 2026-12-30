@@ -14,11 +14,21 @@ from . import feeds
         ("", None),
         ("abc", None),
         ("-5", None),
+        ("NaN", None),
+        ("inf", None),
+        ("1e300", None),
         (None, None),
     ],
 )
 def test_parse_duration(raw: str | None, seconds: int | None) -> None:
     assert parse.parse_duration(raw) == seconds
+
+
+def test_absurd_numbers_do_not_break_the_feed() -> None:
+    huge = f"<itunes:episode>{10**30}</itunes:episode>"
+    item = feeds.item("a", url="https://cdn.test/a.mp3", duration="NaN", extra=huge)
+    (episode,) = parse.parse_feed(feeds.rss(item).encode()).episodes
+    assert (episode.duration_s, episode.itunes_episode) == (None, None)
 
 
 def test_identity_prefers_guid_then_url_without_query() -> None:

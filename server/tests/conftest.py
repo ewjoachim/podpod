@@ -9,9 +9,12 @@ import fastapi
 import httpx
 import podpod.settings
 import pytest
-from podpod import db, main, migrate, models
+from podpod import audio, db, main, migrate, models
 from podpod.auth import invites, login, sessions
+from podpod.net import guard
 from starlette import requests, responses
+
+from . import fakeweb
 
 PUBLIC_URL = "https://podpod.test"
 
@@ -124,6 +127,18 @@ async def make_account(app: fastapi.FastAPI, settings: podpod.settings.Settings)
     yield _make
     for c in clients:
         await c.aclose()
+
+
+@pytest.fixture
+async def web(app: fastapi.FastAPI) -> collections.abc.AsyncIterator[fakeweb.FakeWeb]:
+    """An empty fake internet, which the app's HTTP client talks to instead of the real one."""
+    async with fakeweb.FakeWeb() as fake:
+        await app.state.http.aclose()
+        app.state.http = guard.make_client(fake.backend())
+        app.state.audio = audio.AudioStore(
+            app.state.settings.audio_dir, app.state.sessionmaker, app.state.http
+        )
+        yield fake
 
 
 def days(n: float) -> dt.timedelta:

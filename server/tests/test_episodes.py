@@ -1,12 +1,12 @@
 """Episode state and the stack, through the API."""
 
-import collections.abc
 import datetime as dt
 
 import fastapi
 import httpx
 import pytest
-from podpod.net import guard
+from podpod import models
+from podpod.api import episodes
 
 from . import fakeweb, feeds
 
@@ -14,22 +14,19 @@ pytestmark = pytest.mark.anyio
 
 
 @pytest.fixture
-async def web(app: fastapi.FastAPI) -> collections.abc.AsyncIterator[fakeweb.FakeWeb]:
-    async with fakeweb.FakeWeb() as fake:
-        await app.state.http.aclose()
-        app.state.http = guard.make_client(fake.backend())
-        for show in "ab":
-            episodes = [
-                feeds.item(
-                    f"{show}{n}", guid=f"{show}{n}", date=feeds.day(n), url=f"http://cdn.test/{show}{n}.mp3"
-                )
-                for n in (3, 2, 1)
-            ]
-            video = feeds.item(
-                f"{show}v", guid="v", date=feeds.day(4), url="http://cdn.test/v.mp4", mime="video/mp4"
+def web(web: fakeweb.FakeWeb) -> fakeweb.FakeWeb:
+    for show in "ab":
+        episodes = [
+            feeds.item(
+                f"{show}{n}", guid=f"{show}{n}", date=feeds.day(n), url=f"http://cdn.test/{show}{n}.mp3"
             )
-            fake.add(f"http://{show}.test/feed.xml", feeds.rss(video, *episodes, title=f"Show {show}"))
-        yield fake
+            for n in (3, 2, 1)
+        ]
+        video = feeds.item(
+            f"{show}v", guid="v", date=feeds.day(4), url="http://cdn.test/v.mp4", mime="video/mp4"
+        )
+        web.add(f"http://{show}.test/feed.xml", feeds.rss(video, *episodes, title=f"Show {show}"))
+    return web
 
 
 def ago(minutes: float) -> str:
@@ -163,3 +160,35 @@ async def test_search(me: Listener, web: fakeweb.FakeWeb, app: fastapi.FastAPI) 
     finally:
         app.state.http = real
     assert [r["title"] for r in response.json()] == ["Rome"]
+
+
+NOW = dt.datetime(2026, 1, 1, 12, tzinfo=dt.UTC)
+
+
+def patched(*patches: tuple[float, dict]) -> models.EpisodeState:
+    """The state after patches made some minutes before NOW, in the order they arrive."""
+    state = models.EpisodeState(position_s=0, listened_s=0)
+    for minutes_ago, fields in patches:
+        at = NOW - dt.timedelta(minutes=minutes_ago)
+        episodes.apply_patch(state, episodes.StatePatch(at=at, **fields), now=NOW)
+    return state
+
+
+def test_the_latest_position_wins_whatever_the_order() -> None:
+    early, late = (10, {"position_s": 100}), (5, {"position_s": 500})
+    assert patched(early, late).position_s == patched(late, early).position_s == 500
+
+
+def test_listening_time_never_goes_down() -> None:
+    assert patched((5, {"listened_s": 300}), (1, {"listened_s": 90})).listened_s == 300
+
+
+def test_a_clock_that_is_ahead_does_not_win_forever() -> None:
+    state = patched((-60, {"status": "dismissed"}), (0, {"status": "open"}))
+    assert (state.status, state.status_at) == (None, NOW)
+
+
+@pytest.mark.parametrize(("status", "position_s"), [("completed", 0), ("played", 500), ("dismissed", 500)])
+def test_reopening_starts_over_only_after_finishing(status: str, position_s: float) -> None:
+    state = patched((3, {"position_s": 500}), (2, {"status": status}), (1, {"status": "open"}))
+    assert (state.status, state.position_s) == (None, position_s)

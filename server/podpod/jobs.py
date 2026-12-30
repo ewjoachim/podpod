@@ -49,6 +49,19 @@ async def refresh_due_feeds(
     return len(feed_ids)
 
 
+def first_hours(
+    episodes: collections.abc.Iterable[tuple[str, int | None]], seconds: int = AHEAD_S
+) -> list[str]:
+    """The first episodes that add up to ``seconds``, given (id, duration) pairs."""
+    ids = []
+    for episode_id, duration in episodes:
+        ids.append(episode_id)
+        seconds -= duration or 3600
+        if seconds <= 0:
+            break
+    return ids
+
+
 async def _wanted_audio(
     maker: sa_asyncio.async_sessionmaker[sa_asyncio.AsyncSession],
 ) -> tuple[list[str], set[str]]:
@@ -70,12 +83,7 @@ async def _wanted_audio(
                 sa.select(models.Episode.id, models.Episode.duration_s).where(models.Episode.id.in_(stack))
             )
             durations: dict[str, int | None] = {episode_id: duration for episode_id, duration in rows}
-            budget = AHEAD_S
-            for episode_id in stack:
-                ahead.append(episode_id)
-                budget -= durations[episode_id] or 3600
-                if budget <= 0:
-                    break
+            ahead += first_hours((episode_id, durations[episode_id]) for episode_id in stack)
         unfinished = await session.scalars(
             sa.select(models.EpisodeState.episode_id).where(
                 models.EpisodeState.status.is_(None), models.EpisodeState.listened_s > 0

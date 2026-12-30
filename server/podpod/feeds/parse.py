@@ -16,6 +16,9 @@ import feedparser
 
 VIDEO_EXTENSIONS = (".mp4", ".m4v", ".mov", ".webm", ".mkv")
 AUDIO_EXTENSIONS = (".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".wav", ".flac")
+# Anything longer is a mistake in the feed.
+MAX_DURATION_S = 7 * 86400
+MAX_DB_INT = 2**63 - 1
 _SPACES = re.compile(r"\s+")
 
 
@@ -88,14 +91,16 @@ def parse_duration(value: Any) -> int | None:
     seconds = 0.0
     for part in parts:
         seconds = seconds * 60 + part
-    return round(seconds) or None
+    # Also false for NaN and infinity, which float() accepts.
+    return round(seconds) or None if seconds <= MAX_DURATION_S else None
 
 
 def _int(value: Any) -> int | None:
     try:
-        return int(str(value).strip())
-    except TypeError, ValueError:
+        number = int(str(value).strip())
+    except ValueError:
         return None
+    return number if abs(number) <= MAX_DB_INT else None
 
 
 def _date(struct: Any) -> dt.datetime | None:

@@ -74,19 +74,23 @@ class AudioStore:
         self.directory.mkdir(parents=True, exist_ok=True)
         partial = path.with_suffix(".part")
         try:
-            async with self._client.stream("GET", url) as response:
-                if response.status_code != 200:
-                    raise AudioError(f"Couldn't fetch the audio: HTTP {response.status_code}")
-                if response.headers.get("content-type", "").startswith("text/"):
-                    raise AudioError("Couldn't fetch the audio: got a web page instead")
-                async with await anyio.open_file(partial, "wb") as file:
-                    async for chunk in guard.iter_limited(response, MAX_AUDIO_BYTES):
-                        await file.write(chunk)
-            partial.rename(path)
+            await self._transfer(url, partial)
         except (httpx.HTTPError, guard.ResponseTooLargeError) as exc:
             raise AudioError(f"Couldn't fetch the audio: {exc or type(exc).__name__}") from exc
+        else:
+            partial.rename(path)
         finally:
             partial.unlink(missing_ok=True)
+
+    async def _transfer(self, url: str, destination: pathlib.Path) -> None:
+        async with self._client.stream("GET", url) as response:
+            if response.status_code != 200:
+                raise AudioError(f"Couldn't fetch the audio: HTTP {response.status_code}")
+            if response.headers.get("content-type", "").startswith("text/"):
+                raise AudioError("Couldn't fetch the audio: got a web page instead")
+            async with await anyio.open_file(destination, "wb") as file:
+                async for chunk in guard.iter_limited(response, MAX_AUDIO_BYTES):
+                    await file.write(chunk)
 
     async def prefetch(self, episode_ids: collections.abc.Iterable[str]) -> None:
         for episode_id in episode_ids:
