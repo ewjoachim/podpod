@@ -48,7 +48,6 @@
       <h2 class="grow">Your order</h2>
       <button class="link" onclick={() => (reordering = !reordering)}>{reordering ? 'Done' : 'Reorder'}</button>
     </div>
-    <p class="muted small">New episodes play in this order. Older ones take turns when there’s nothing new.</p>
   {/if}
   <ol class="shows">
     {#each subs as sub, i (sub.id)}
@@ -69,7 +68,7 @@
   </ol>
 
   <p class="row links">
-    <Link href="/import">Import from another app</Link>
+    <Link href="/import">Import</Link>
     {#if !wide.current}
       {#if me.is_admin}<Link href="/admin">Admin</Link>{/if}
       <button class="link" onclick={signOut}>Sign out</button>

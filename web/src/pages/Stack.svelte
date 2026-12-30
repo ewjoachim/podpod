@@ -55,7 +55,7 @@
     { label: 'Dismiss', run: () => dismiss(item) },
   ];
   const progress = (item: StackItem): string =>
-    [item.section === 'next' && 'You asked for this next', item.position_s > 0 && `${duration(Math.max(60, left(item)))} left`]
+    [item.section === 'next' && 'Play next', item.position_s > 0 && `${duration(Math.max(60, left(item)))} left`]
       .filter(Boolean)
       .join(' · ');
 </script>
@@ -75,7 +75,7 @@
     <div class="row heading">
       <h2 class="grow">Then</h2>
       {#if older.length || stack.total === stack.items.length}
-        <span class="muted">{duration(newTime)} of new episodes</span>
+        <span class="muted">{duration(newTime)} of content</span>
       {/if}
     </div>
     {#each groups as { show, stops } (show.episode_id)}
@@ -98,7 +98,7 @@
   {/if}
 
   {#if older.length}
-    <h3>Older, taking turns</h3>
+    <h3>Older</h3>
     <ul class="line episodes timed">
       {#each older as { item, startsIn }, i (item.episode_id)}
         <EpisodeRow
@@ -116,8 +116,8 @@
     </ul>
   {/if}
   {#if stack.total > stack.items.length}
-    <p class="muted small">And {stack.total - stack.items.length} more.</p>
+    <p class="muted small">{stack.total - stack.items.length} more</p>
   {:else if stack.loaded && !stack.total}
-    <p class="muted">Nothing to play. <Link href="/subscriptions">Add a podcast</Link></p>
+    <p class="muted">Nothing left. <Link href="/subscriptions">Add a podcast</Link></p>
   {/if}
 </main>

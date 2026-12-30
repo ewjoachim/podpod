@@ -10,7 +10,7 @@ from . import listening
 def podcast(page: sync_api.Page) -> sync_api.Page:
     page.goto("/subscriptions")
     page.get_by_role("link", name="Tech").click()
-    sync_api.expect(page.get_by_text("4 new, played downwards")).to_be_visible()
+    sync_api.expect(page.get_by_text("4 new ↓")).to_be_visible()
     return page
 
 
@@ -27,7 +27,7 @@ def move_past(page: sync_api.Page, episodes: int) -> None:
 def test_moving_the_start_date(podcast: sync_api.Page) -> None:
     page = podcast
     move_past(page, 3)
-    sync_api.expect(page.get_by_text("3 older, played upwards")).to_be_visible()
+    sync_api.expect(page.get_by_text("3 older ↑")).to_be_visible()
     listening.wait_for_stack(
         page,
         lambda stack: (
@@ -36,22 +36,22 @@ def test_moving_the_start_date(podcast: sync_api.Page) -> None:
         ),
     )
     move_past(page, 0)
-    sync_api.expect(page.get_by_text("New from the beginning")).to_be_visible()
+    sync_api.expect(page.get_by_text("From the beginning")).to_be_visible()
 
 
 def test_leaving_out_older_episodes(podcast: sync_api.Page) -> None:
     page = podcast
     move_past(page, 3)
-    listening.choose(page, "Tech 2", "Nothing older than this")
+    listening.choose(page, "Tech 2", "Hide older episodes than this")
     listening.wait_for_stack(page, lambda stack: "Tech 1" not in stack and "Tech 2" in stack)
-    page.get_by_role("button", name="Show 1 more").click()
-    sync_api.expect(page.get_by_text("1 left out")).to_be_visible()
+    page.get_by_role("button", name="1 more").click()
+    sync_api.expect(page.get_by_text("1 hidden")).to_be_visible()
 
 
 def test_listened_since_an_episode(podcast: sync_api.Page) -> None:
     page = podcast
-    listening.choose(page, "Tech 2", "Listened since this one")
-    sync_api.expect(page.get_by_text("3 marked as played")).to_be_visible()
+    listening.choose(page, "Tech 2", "Mark this and newer as played")
+    sync_api.expect(page.get_by_text("3 episodes marked as played")).to_be_visible()
     listening.wait_for_stack(page, lambda stack: [t for t in stack if t.startswith("Tech")] == ["Tech 1"])
     page.get_by_role("button", name="Undo").click()
     listening.wait_for_stack(page, lambda stack: {"Tech 2", "Tech 3", "Tech 4"} <= stack.keys())

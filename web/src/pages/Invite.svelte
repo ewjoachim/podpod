@@ -24,7 +24,7 @@
     <p class="notice error">This invite link has expired, was revoked, or was already used.</p>
   {:else}
     {#if note}<p class="muted">Invite: {note}</p>{/if}
-    <p>Sign in to create your account. The link works once.</p>
+    <p>Sign in to create your account.</p>
     <SignInButtons invite={token} />
   {/if}
 </main>

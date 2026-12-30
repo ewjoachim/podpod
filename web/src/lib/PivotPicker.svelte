@@ -24,7 +24,7 @@
 
   let first = $derived(episodes[older]);
   let label = $derived(
-    !older ? 'New from the beginning' : first ? `New since ${day(first.pub_date)}` : 'New from now on',
+    !older ? 'From the beginning' : first ? `New since ${day(first.pub_date)}` : 'From now on',
   );
 
   function show(dialog: HTMLDialogElement): void {
@@ -46,7 +46,6 @@
 <svelte:window onresize={() => (height = scroller.clientHeight)} />
 
 <dialog class={['picker', hue]} aria-label="Where new episodes start" {@attach show} onclose={oncancel}>
-  <p class="muted">Scroll the episodes past the marker.</p>
   <div class="window">
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div class="scroller" bind:this={scroller} {onscroll} tabindex="0" role="group" aria-label="Episodes" style:--half="{height / 2}px">

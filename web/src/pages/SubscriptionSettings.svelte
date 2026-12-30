@@ -34,7 +34,7 @@
       onchange?.();
       error = e ? errorMessage(e) : null;
     } catch {
-      error = "Couldn't reach the server: this change isn't saved.";
+      error = "No connection. Not saved.";
     }
   }
 
@@ -47,7 +47,7 @@
   }
 
   async function unsubscribe(): Promise<void> {
-    if (!confirm(`Unsubscribe from ${sub?.feed.title}? Your listening history for it is kept.`)) return;
+    if (!confirm(`Unsubscribe from ${sub?.feed.title}?`)) return;
     await api.DELETE('/api/subscriptions/{subscription_id}', path());
     navigate('/subscriptions');
   }
@@ -72,14 +72,14 @@
       <strong class="show-name">{sub.feed.title ?? sub.feed.url}</strong>
     </div>
 
-    <h2 class="small muted">Which episodes</h2>
+    <h2 class="small muted">Episodes</h2>
     <div class="card fields">
       <label>
         <span>New since<br /><span class="muted small">Empty: from the beginning</span></span>
         <input type="date" value={toInput(sub.pivot_at)} onchange={(e) => patch({ pivot_at: fromInput(e) })} />
       </label>
       <label>
-        <span>Nothing older than<br /><span class="muted small">Empty: no limit</span></span>
+        Hide older than
         <input
           type="date"
           value={toInput(sub.oldest_at)}
@@ -101,22 +101,24 @@
         </select>
       </label>
       <label>
-        <span>Skip at the start<br /><span class="muted small">Seconds</span></span>
+        <span class="grow">Skip at start</span>
         <input type="number" inputmode="numeric" min="0" max="600" value={sub.trim_start_s} onchange={(e) => patch({ trim_start_s: seconds(e) })} />
+        s
       </label>
       <label>
-        <span>Skip at the end<br /><span class="muted small">Seconds</span></span>
+        <span class="grow">Skip at end</span>
         <input type="number" inputmode="numeric" min="0" max="600" value={sub.trim_end_s} onchange={(e) => patch({ trim_end_s: seconds(e) })} />
+        s
       </label>
     </div>
 
     <h2 class="small muted">Podcast</h2>
     <div class="card fields">
       <label>
-        <span>Paused<br /><span class="muted small">Keeps it here, out of Up next</span></span>
+        <span>Paused<br /><span class="muted small">Not in Up next</span></span>
         <input type="checkbox" checked={sub.paused} onchange={(e) => patch({ paused: e.currentTarget.checked })} />
       </label>
-      <button onclick={refresh} disabled={refreshing}>{refreshing ? 'Checking…' : 'Check for new episodes'}</button>
+      <button onclick={refresh} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh'}</button>
     </div>
     <button class="link error" onclick={unsubscribe}>Unsubscribe</button>
   {/if}

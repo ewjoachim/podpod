@@ -17,8 +17,8 @@
     name="q"
     type="search"
     enterkeyhint="search"
-    placeholder="Podcast name or feed address"
-    aria-label="Podcast name or feed address"
+    placeholder="Name or feed URL"
+    aria-label="Name or feed URL"
     autocapitalize="off"
     required
     minlength="2"
