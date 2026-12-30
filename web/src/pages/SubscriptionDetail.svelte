@@ -31,10 +31,9 @@
   let open = $derived(episodes.filter((ep) => ep.status === 'open'));
   let newer = $derived(open.filter((ep) => ep.side === 'new'));
   let older = $derived(open.filter((ep) => ep.side === 'old').reverse());
-  let leftOut = $derived(open.filter((ep) => ep.side === 'too_old').reverse());
   let done = $derived(episodes.filter((ep) => ep.status !== 'open'));
-  let above = $derived(expanded ? [...leftOut, ...older] : older.slice(-OLDER_SHOWN));
-  let hidden = $derived(leftOut.length + older.length - above.length);
+  let above = $derived(expanded ? older : older.slice(-OLDER_SHOWN));
+  let hidden = $derived(older.length - above.length);
 
   async function load(): Promise<void> {
     const [s, e] = await Promise.all([
@@ -81,10 +80,9 @@
     if (hidden) await expand();
   }
 
-  /** Everything between the two, except the episode playing. Without `other`, up to the latest. */
-  function markTo(other?: Episode): Promise<void> {
+  /** Everything between `end` and this date, except the episode playing. */
+  function markTo(b: number): Promise<void> {
     const a = Date.parse(end!.pub_date);
-    const b = other ? Date.parse(other.pub_date) : Infinity;
     const between = ({ pub_date }: Episode) =>
       Date.parse(pub_date) >= Math.min(a, b) && Date.parse(pub_date) <= Math.max(a, b);
     end = null;
@@ -96,13 +94,11 @@
     const episode = fromEpisode(ep, sub!);
     const playNow = { label: 'Play now', run: () => play(episode) };
     if (ep.status !== 'open') return [playNow, { label: 'Put back', run: () => reopen(ep.id).then(load) }];
-    const limit = { label: 'Hide older episodes than this', run: () => patch({ oldest_at: ep.pub_date }) };
     const playNext = playNextAction({ ...episode, subscription_id: id });
     return [
       playNow,
       ...(ep.is_video || sub!.paused ? [] : [playNext]),
       { label: 'Mark several as played', run: () => markFrom(ep) },
-      ...(ep.side === 'new' ? [] : [limit]),
       { label: 'Dismiss', run: () => dismiss(episode).then(load) },
     ];
   }
@@ -126,12 +122,12 @@
   <EpisodeRow
     episode={fromEpisode(ep, sub!)}
     actions={actions(ep)}
-    onpick={end ? () => markTo(ep) : undefined}
+    onpick={end ? () => markTo(Date.parse(ep.pub_date)) : undefined}
     picked={end?.id === ep.id}
     hue={hue(id)}
     note={note(ep)}
     dashed={ep.side !== 'new'}
-    dim={ep.side === 'too_old' || ep.is_video}
+    dim={ep.is_video}
     {last}
   />
 {/snippet}
@@ -161,8 +157,9 @@
     </header>
     {#if end}
       <div class="notice row sticky" role="status">
-        <span class="grow">Now tap the last one</span>
-        <button class="link" onclick={() => markTo()}>All newer</button>
+        <span>Now tap the last one</span>
+        <button class="link" onclick={() => markTo(-Infinity)}>All older</button>
+        <button class="link" onclick={() => markTo(Infinity)}>All newer</button>
         <button class="link" onclick={() => (end = null)}>Cancel</button>
       </div>
     {/if}
@@ -176,9 +173,6 @@
 
     {#if hidden}
       <button class="link indent" onclick={expand}>{hidden} more</button>
-    {/if}
-    {#if expanded && leftOut.length && sub.oldest_at}
-      <p class="muted small indent">{leftOut.length} hidden, before {day(sub.oldest_at)}</p>
     {/if}
     {#if older.length}<p class="muted small indent">{older.length} older ↑</p>{/if}
     <ul class="line episodes">
@@ -208,7 +202,7 @@
 
 {#if moving && sub}
   <PivotPicker
-    episodes={[...leftOut, ...older, ...newer]}
+    episodes={[...older, ...newer]}
     pivot={sub.pivot_at}
     hue={hue(id)}
     onsave={(pivot_at) => patch({ pivot_at })}

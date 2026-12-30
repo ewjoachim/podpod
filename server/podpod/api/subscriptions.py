@@ -32,7 +32,6 @@ class SubscriptionOut(pydantic.BaseModel):
     feed: FeedOut
     rank: str
     pivot_at: dt.datetime | None
-    oldest_at: dt.datetime | None
     trim_start_s: int
     trim_end_s: int
     speed: float | None
@@ -49,11 +48,10 @@ class SubscriptionCreate(pydantic.BaseModel):
 
 
 class SubscriptionPatch(pydantic.BaseModel):
-    """Only the fields that are sent change. Null is a value for the dates and the speed."""
+    """Only the fields that are sent change. Null is a value for the pivot and the speed."""
 
     paused: bool | None = None
     pivot_at: pydantic.AwareDatetime | None = None
-    oldest_at: pydantic.AwareDatetime | None = None
     trim_start_s: Annotated[int | None, pydantic.Field(ge=0, le=600)] = None
     trim_end_s: Annotated[int | None, pydantic.Field(ge=0, le=600)] = None
     speed: Annotated[float | None, pydantic.Field(ge=0.5, le=3)] = None
@@ -116,7 +114,6 @@ async def _out(session: deps.DB, subs: list[models.Subscription]) -> list[Subscr
             feed=FeedOut.model_validate(s.feed, from_attributes=True),
             rank=s.rank,
             pivot_at=s.pivot_at,
-            oldest_at=s.oldest_at,
             trim_start_s=s.trim_start_s,
             trim_end_s=s.trim_end_s,
             speed=s.speed,
@@ -196,8 +193,6 @@ async def update_subscription(
         sub.paused = patch.paused
     if "pivot_at" in patch.model_fields_set:
         sub.pivot_at = patch.pivot_at
-    if "oldest_at" in patch.model_fields_set:
-        sub.oldest_at = patch.oldest_at
     if "speed" in patch.model_fields_set:
         sub.speed = patch.speed
     if patch.trim_start_s is not None:
@@ -274,7 +269,7 @@ async def list_episodes(
             .where(models.EpisodeState.user_id == user.id, models.Episode.feed_id == sub.feed_id)
         )
     }
-    sides = {e.id: stack.side_of(e.pub_date, sub.pivot_at, sub.oldest_at) for e in oldest_first}
+    sides = {e.id: stack.side_of(e.pub_date, sub.pivot_at) for e in oldest_first}
     new = [e for e in oldest_first if sides[e.id] == "new"]
     before = [e for e in reversed(oldest_first) if sides[e.id] != "new"]
     return [

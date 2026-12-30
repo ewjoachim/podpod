@@ -39,29 +39,19 @@ def test_moving_the_start_date(podcast: sync_api.Page) -> None:
     sync_api.expect(page.get_by_text("From the beginning")).to_be_visible()
 
 
-def test_leaving_out_older_episodes(podcast: sync_api.Page) -> None:
-    page = podcast
-    move_past(page, 3)
-    listening.choose(page, "Tech 2", "Hide older episodes than this")
-    listening.wait_for_stack(page, lambda stack: "Tech 1" not in stack and "Tech 2" in stack)
-    page.get_by_role("button", name="1 more").click()
-    sync_api.expect(page.get_by_text("1 hidden")).to_be_visible()
-
-
 @pytest.mark.parametrize(
     ("first", "last", "left"),
     [
         ("Tech 2", "Tech 3", ["Tech 1", "Tech 4"]),
         ("Tech 3", "Tech 2", ["Tech 1", "Tech 4"]),
-        ("Tech 2", None, ["Tech 1"]),
+        ("Tech 2", "All newer", ["Tech 1"]),
+        ("Tech 2", "All older", ["Tech 3", "Tech 4"]),
     ],
 )
-def test_marking_several_as_played(
-    podcast: sync_api.Page, first: str, last: str | None, left: list[str]
-) -> None:
+def test_marking_several_as_played(podcast: sync_api.Page, first: str, last: str, left: list[str]) -> None:
     page = podcast
     listening.choose(page, first, "Mark several as played")
-    page.get_by_role("button", name=last or "All newer").click()
+    page.get_by_role("button", name=last).click()
     sync_api.expect(page.get_by_text(f"{4 - len(left)} episodes marked as played")).to_be_visible()
     listening.wait_for_stack(page, lambda stack: [t for t in stack if t.startswith("Tech")] == left)
     page.get_by_role("button", name="Undo").click()

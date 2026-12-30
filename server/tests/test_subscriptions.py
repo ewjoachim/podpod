@@ -46,7 +46,7 @@ async def test_subscribe_and_list_episodes(make_account, web: fakeweb.FakeWeb) -
     assert created.status_code == 201, created.text
     sub = created.json()
     assert sub["feed"]["title"] == "Test Show" and sub["episode_count"] == 3
-    assert sub["pivot_at"] is None and sub["oldest_at"] is None
+    assert sub["pivot_at"] is None
 
     episodes = (await me.client.get(f"/api/subscriptions/{sub['id']}/episodes")).json()
     assert [e["title"] for e in episodes] == ["Ep 1", "Ep 2", "Ep 3"]
@@ -55,7 +55,7 @@ async def test_subscribe_and_list_episodes(make_account, web: fakeweb.FakeWeb) -
     assert again.status_code == 409
 
 
-async def test_pivot_and_age_limit(make_account, web: fakeweb.FakeWeb) -> None:
+async def test_pivot(make_account, web: fakeweb.FakeWeb) -> None:
     web.add(
         FEED,
         feeds.rss(
@@ -73,21 +73,19 @@ async def test_pivot_and_age_limit(make_account, web: fakeweb.FakeWeb) -> None:
     async def listing() -> list[tuple[str, str]]:
         return [(e["title"], e["side"]) for e in (await me.client.get(f"{path}/episodes")).json()]
 
-    patched = await me.client.patch(path, json={"pivot_at": dates["Ep 4"], "oldest_at": dates["Ep 2"]})
+    patched = await me.client.patch(path, json={"pivot_at": dates["Ep 4"]})
     assert patched.status_code == 200, patched.text
     assert await listing() == [
         ("Ep 4", "new"),
         ("Ep 5", "new"),
         ("Ep 3", "old"),
         ("Ep 2", "old"),
-        ("Ep 1", "too_old"),
+        ("Ep 1", "old"),
     ]
 
     # A field that isn't sent stays; null clears it.
     await me.client.patch(path, json={"paused": True})
     assert (await listing())[0] == ("Ep 4", "new")
-    await me.client.patch(path, json={"oldest_at": None})
-    assert (await listing())[-1] == ("Ep 1", "old")
     await me.client.patch(path, json={"pivot_at": None})
     assert await listing() == [(f"Ep {n}", "new") for n in range(1, 6)]
 
