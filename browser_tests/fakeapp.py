@@ -1,0 +1,74 @@
+"""The real app, with a signed-in user and three fake podcasts to subscribe to."""
+
+import contextlib
+import datetime as dt
+import io
+import wave
+
+import fastapi
+from podpod import db, main, models
+from podpod.auth import tokens
+from podpod.net import guard
+from tests import fakeweb, feeds
+
+SHOWS = ("tech", "story", "science")
+EPISODE_S = 50
+SESSION_TOKEN = "browser-tests"
+
+
+def _silence(seconds: int) -> bytes:
+    out = io.BytesIO()
+    with wave.open(out, "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(1)
+        file.setframerate(8000)
+        file.writeframes(b"\x80" * 8000 * seconds)
+    return out.getvalue()
+
+
+def _add_podcasts(web: fakeweb.FakeWeb) -> None:
+    sound, now = _silence(EPISODE_S), dt.datetime.now(dt.UTC)
+    for show in SHOWS:
+        episodes = [
+            feeds.item(
+                f"{show.title()} {n}",
+                guid=f"{show}{n}",
+                date=now - dt.timedelta(days=100 - n),
+                url=f"http://cdn.test/{show}{n}.wav",
+                mime="audio/wav",
+                duration=str(EPISODE_S),
+            )
+            for n in (4, 3, 2, 1)
+        ]
+        web.add(f"http://{show}.test/feed.xml", feeds.rss(*episodes, title=show.title()))
+        for n in (1, 2, 3, 4):
+            web.add(f"http://cdn.test/{show}{n}.wav", sound, content_type="audio/wav")
+
+
+async def _sign_in(app: fastapi.FastAPI) -> None:
+    token_hash = tokens.hash_token(SESSION_TOKEN)
+    async with db.session_scope(app.state.sessionmaker) as session:
+        if await session.get(models.AuthSession, token_hash):  # the server was restarted
+            return
+        user = models.User(display_name="Browser")
+        session.add(user)
+        await session.flush()
+        expires_at = db.utcnow() + dt.timedelta(days=1)
+        session.add(models.AuthSession(token_hash=token_hash, user_id=user.id, expires_at=expires_at))
+
+
+def create_app() -> fastapi.FastAPI:
+    app = main.create_app()
+    lifespan = app.router.lifespan_context
+
+    @contextlib.asynccontextmanager
+    async def with_fakes(app: fastapi.FastAPI):
+        async with fakeweb.FakeWeb() as web:
+            _add_podcasts(web)
+            app.state.http = guard.make_client(web.backend())
+            async with lifespan(app):
+                await _sign_in(app)
+                yield
+
+    app.router.lifespan_context = with_fakes
+    return app

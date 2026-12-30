@@ -49,6 +49,7 @@ test = [
     "anyio>=4.9.0",
     "asgi-lifespan>=2.1.0",
 ]
+browser = ["pytest-playwright>=0.7.0"]
 
 [tool.uv]
 # A deployed application, not a distributable package, but it's built and installed in the
@@ -63,9 +64,11 @@ default-groups = ["lint", "test"]
 [tool.pytest.ini_options]
 testpaths = ["server/tests"]
 addopts = "-ra"
+pythonpath = ["server"]
 
 [tool.ty.src]
-exclude = [".venv", "server/podpod/migrations/versions", "web"]
+# Playwright isn't installed by default.
+exclude = [".venv", "server/podpod/migrations/versions", "web", "browser_tests"]
 
 [tool.ruff]
 target-version = "py315"
@@ -108,6 +111,7 @@ banned-from = [
     "fastapi",
     "fastapi.responses",
     "pathlib",
+    "playwright.sync_api",
     "pydantic",
     "pydantic_settings",
     "sqlalchemy.engine",
@@ -152,4 +156,5 @@ banned-from = [
 
 [tool.ruff.lint.per-file-ignores]
 "server/tests/**" = ["assert", "hardcoded-password-string", "hardcoded-password-argument", "suspicious-non-cryptographic-random-usage", "magic-value-comparison", "private-member-access"]
+"browser_tests/**" = ["assert", "hardcoded-password-string", "private-member-access", "start-process-with-partial-path", "suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 "server/podpod/migrations/**" = ["invalid-module-name"]

@@ -1,0 +1,55 @@
+import datetime as dt
+
+from playwright import sync_api
+
+from . import conftest, fakeapp, listening
+
+
+def test_position_is_saved_and_resumed(page: sync_api.Page) -> None:
+    page.goto("/")
+    listening.play(page, "Science 1")
+    assert page.evaluate("navigator.mediaSession.metadata.title") == "Science 1"
+    page.get_by_role("button", name="Forward 30 seconds").click()
+    listening.wait_for_position(page, 30)
+    listening.player(page).get_by_role("button", name="Pause").click()
+    listening.wait_for_stack(page, lambda stack: stack["Science 1"]["position_s"] > 30)
+
+    page.reload()
+    page.get_by_role("button", name="Play Science 1", exact=True).click()
+    # Less than 30: it goes back a little after a break.
+    listening.wait_for_position(page, 20)
+
+
+def test_next_episode_starts_by_itself(page: sync_api.Page) -> None:
+    page.goto("/")
+    listening.play(page, "Tech 1")
+    listening.seek(page, fakeapp.EPISODE_S - 1)
+    sync_api.expect(listening.player(page)).to_contain_text("Tech 2")
+    listening.wait_for_position(page, 0.5)
+    listening.wait_for_stack(page, lambda stack: "Tech 1" not in stack)
+    listening.expect_order(page, "Tech 2", "Tech 3")
+
+
+def test_show_becomes_current_after_30_seconds(page: sync_api.Page, server: conftest.Server) -> None:
+    episode = listening.saved_stack(page)["Science 1"]["episode_id"]
+    at = (dt.datetime.now(dt.UTC) - dt.timedelta(hours=2)).isoformat()
+    page.request.patch(
+        f"/api/episodes/{episode}/state",
+        data={"at": at, "listened_s": 29, "position_s": 29},
+        headers={"Origin": server.url},
+    )
+    page.goto("/")
+    listening.expect_order(page, "Tech 1")
+    listening.play(page, "Science 1")
+    listening.expect_order(page, "Science 1", "Science 2")
+
+
+def test_marks_made_offline_are_sent_later(page: sync_api.Page, context: sync_api.BrowserContext) -> None:
+    page.goto("/")
+    listening.expect_order(page, "Tech 1")
+    context.set_offline(True)
+    row = listening.titles(page).filter(has_text="Tech 1")
+    row.get_by_role("button", name="Dismiss").click()
+    listening.expect_order(page, "Tech 2")
+    context.set_offline(False)
+    listening.wait_for_stack(page, lambda stack: "Tech 1" not in stack)

@@ -11,3 +11,4 @@ node_modules
 
 # Built frontend (produced in the image)
 /web/dist/
+test-results/
