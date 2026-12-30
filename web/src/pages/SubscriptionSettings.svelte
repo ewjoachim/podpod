@@ -2,6 +2,7 @@
   import { api, errorMessage, type Subscription, type SubscriptionPatch } from '../lib/api';
   import Artwork from '../lib/Artwork.svelte';
   import { hue } from '../lib/colors';
+  import Link from '../lib/Link.svelte';
   import PageTitle from '../lib/PageTitle.svelte';
   import { navigate } from '../lib/router.svelte';
 
@@ -110,6 +111,7 @@
         <input type="number" inputmode="numeric" min="0" max="600" value={sub.trim_end_s} onchange={(e) => patch({ trim_end_s: seconds(e) })} />
         s
       </label>
+      <Link href="/subscriptions/{id}/skips">Try skips on the last episodes</Link>
     </div>
 
     <h2 class="small muted">Podcast</h2>

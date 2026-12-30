@@ -60,6 +60,8 @@ export function play(episode: Playable): void {
   resume();
 }
 
+export const pause = (): void => audio.pause();
+
 export function toggle(): void {
   if (audio.paused) resume();
   else audio.pause();
