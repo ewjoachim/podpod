@@ -54,8 +54,30 @@ def test_marking_several_as_played(podcast: sync_api.Page, first: str, last: str
     page.get_by_role("button", name=last).click()
     sync_api.expect(page.get_by_text(f"{4 - len(left)} episodes marked as played")).to_be_visible()
     listening.wait_for_stack(page, lambda stack: [t for t in stack if t.startswith("Tech")] == left)
+    sync_api.expect(page.get_by_text("Played", exact=True)).to_have_count(4 - len(left))
     page.get_by_role("button", name="Undo").click()
     listening.wait_for_stack(page, lambda stack: {"Tech 1", "Tech 2", "Tech 3", "Tech 4"} <= stack.keys())
+
+
+def test_played_episodes_before_the_next_one_are_folded(podcast: sync_api.Page) -> None:
+    page = podcast
+    listening.choose(page, "Tech 3", "Mark several as played")
+    page.get_by_role("button", name="All older").click()
+    listening.wait_for_stack(page, lambda stack: "Tech 3" not in stack)
+    page.reload()
+    page.get_by_role("button", name="1 more").click()
+    sync_api.expect(page.get_by_text("Tech 1", exact=True)).to_be_visible()
+
+
+def test_putting_a_dismissed_episode_back(podcast: sync_api.Page) -> None:
+    page = podcast
+    pill = page.get_by_text("Dismissed", exact=True)
+    listening.choose(page, "Tech 2", "Dismiss")
+    sync_api.expect(pill).to_be_visible()
+    listening.wait_for_stack(page, lambda stack: "Tech 2" not in stack)
+    listening.choose(page, "Tech 2", "Put back")
+    sync_api.expect(pill).to_have_count(0)
+    listening.wait_for_stack(page, lambda stack: "Tech 2" in stack)
 
 
 def test_marking_several_can_be_cancelled(podcast: sync_api.Page) -> None:

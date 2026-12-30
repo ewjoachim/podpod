@@ -14,13 +14,14 @@
   import { extraWide } from '../lib/screen';
   import SubscriptionSettings from './SubscriptionSettings.svelte';
 
-  const OLDER_SHOWN = 2;
+  const FOLDED_TO = 2;
 
   let { id }: { id: string } = $props();
   let sub: Subscription | undefined = $state();
   let episodes: Episode[] = $state([]);
   let error: string | null = $state(null);
   let expanded = $state(false);
+  let unfolded = $state(false);
   let moving = $state(false);
   let marked: string[] = $state([]);
   /** One end of the episodes to mark, while choosing the other. */
@@ -29,11 +30,17 @@
 
   // The server lists what plays first at the top: new ones oldest first, then the others newest first.
   let open = $derived(episodes.filter((ep) => ep.status === 'open'));
-  let newer = $derived(open.filter((ep) => ep.side === 'new'));
-  let older = $derived(open.filter((ep) => ep.side === 'old').reverse());
-  let done = $derived(episodes.filter((ep) => ep.status !== 'open'));
-  let above = $derived(expanded ? older : older.slice(-OLDER_SHOWN));
+  let newer = $derived(episodes.filter((ep) => ep.side === 'new'));
+  let older = $derived(episodes.filter((ep) => ep.side === 'old').reverse());
+  let openNewer = $derived(open.filter((ep) => ep.side === 'new').length);
+  let openOlder = $derived(open.length - openNewer);
+  let above = $derived(expanded ? older : older.slice(-FOLDED_TO));
   let hidden = $derived(older.length - above.length);
+  /** The new ones already done with, before the next to play. */
+  let folded = $derived.by(() => {
+    const next = newer.findIndex((ep) => ep.status === 'open');
+    return unfolded ? 0 : Math.max(0, (next < 0 ? newer.length : next) - FOLDED_TO);
+  });
 
   async function load(): Promise<void> {
     const [s, e] = await Promise.all([
@@ -77,6 +84,7 @@
   async function markFrom(ep: Episode): Promise<void> {
     end = ep;
     marked = [];
+    unfolded = true;
     if (hidden) await expand();
   }
 
@@ -111,7 +119,6 @@
       remaining ? `${duration(remaining)} left` : duration(ep.duration_s),
       ep.is_video && 'video',
       ep.gone_from_feed && 'gone from feed',
-      ep.status === 'dismissed' && 'dismissed',
     ]
       .filter(Boolean)
       .join(' · ');
@@ -127,7 +134,8 @@
     hue={hue(id)}
     note={note(ep)}
     dashed={ep.side !== 'new'}
-    dim={ep.is_video}
+    dim={ep.is_video || ep.status !== 'open'}
+    pill={ep.status === 'open' ? undefined : ep.status === 'dismissed' ? 'Dismissed' : 'Played'}
     {last}
   />
 {/snippet}
@@ -174,7 +182,7 @@
     {#if hidden}
       <button class="link indent" onclick={expand}>{hidden} more</button>
     {/if}
-    {#if older.length}<p class="muted small indent">{older.length} older ↑</p>{/if}
+    {#if openOlder}<p class="muted small indent">{openOlder} older ↑</p>{/if}
     <ul class="line episodes">
       {#each above as ep (ep.id)}{@render row(ep)}{/each}
     </ul>
@@ -182,19 +190,13 @@
       <span class="grow">{sub.pivot_at ? `New since ${day(sub.pivot_at)}` : 'From the beginning'}</span>
       <button class="link" onclick={() => (moving = true)}>Move</button>
     </div>
-    <p class={['muted small indent', newer.length && 'on-line', hue(id)]}>{newer.length ? `${newer.length} new ↓` : 'Nothing new'}</p>
-    <ul class="line episodes">
-      {#each newer as ep, i (ep.id)}{@render row(ep, i === newer.length - 1)}{/each}
-    </ul>
-
-    {#if done.length && !end}
-      <details>
-        <summary>Done <span class="muted small">{done.length}</span></summary>
-        <ul class="line episodes">
-          {#each done as ep, i (ep.id)}{@render row(ep, i === done.length - 1)}{/each}
-        </ul>
-      </details>
+    <p class={['muted small indent', newer.length && 'on-line', hue(id)]}>{openNewer ? `${openNewer} new ↓` : 'Nothing new'}</p>
+    {#if folded}
+      <button class={['link indent on-line', hue(id)]} onclick={() => (unfolded = true)}>{folded} more</button>
     {/if}
+    <ul class="line episodes">
+      {#each newer.slice(folded) as ep (ep.id)}{@render row(ep, ep === newer.at(-1))}{/each}
+    </ul>
   {/if}
 </main>
 
@@ -202,7 +204,7 @@
 
 {#if moving && sub}
   <PivotPicker
-    episodes={[...older, ...newer]}
+    episodes={[...older, ...newer].filter((ep) => ep.status === 'open')}
     pivot={sub.pivot_at}
     hue={hue(id)}
     onsave={(pivot_at) => patch({ pivot_at })}
