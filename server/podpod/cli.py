@@ -7,7 +7,9 @@ import sys
 
 from podpod.auth.invites import create_invite
 from podpod.db import make_engine, make_sessionmaker, session_scope
-from podpod.settings import get_settings
+from podpod.settings import Settings, get_settings
+lazy from podpod.main import create_app
+lazy from podpod.migrate import upgrade
 
 
 async def _create_invite(*, admin: bool, days: int | None, note: str | None) -> str:
@@ -42,16 +44,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "migrate":
-        from podpod.migrate import upgrade  # ruff: ignore[import-outside-top-level]  # keep alembic out of the other commands
-
         upgrade(get_settings().database_path)
     elif args.command == "create-invite":
         url = asyncio.run(_create_invite(admin=args.admin, days=args.days, note=args.note))
         sys.stdout.write(url + "\n")
     elif args.command == "openapi":
-        from podpod.main import create_app  # ruff: ignore[import-outside-top-level]
-        from podpod.settings import Settings  # ruff: ignore[import-outside-top-level]
-
         app = create_app(Settings(secret_key="openapi"))  # ruff: ignore[hardcoded-password-argument]  # throwaway, schema only
         sys.stdout.write(json.dumps(app.openapi(), indent=2, sort_keys=True) + "\n")
     return 0
