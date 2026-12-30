@@ -5,6 +5,7 @@ A personal podcast player for iPhone + Mac built around one deterministic listen
 ## Layout
 
 - `server/`: FastAPI app (`podpod` package), Alembic migrations, tests.
+- `browser_tests/`: the web app and the server together, in a real browser.
 - `web/`: Svelte 5 + TypeScript web app, built by Vite and served by the server.
 - `Dockerfile`: one image with both; `docker-entrypoint.sh` migrates then starts granian.
 
@@ -16,6 +17,13 @@ uv run prek install     # git hooks: ruff, ty, zizmor, lockfile check
 uv run pytest
 
 cd web && npm ci && npm run check
+```
+
+Browser tests, against the built web app and fake podcasts (needs Google Chrome):
+
+```sh
+(cd web && npm run build)
+uv run --group browser pytest browser_tests --browser-channel chrome    # --headed to watch
 ```
 
 Run locally (API on :8000, Vite on :5173 proxying to it):

@@ -50,6 +50,7 @@ class FakeOIDCClient:
 
     def __init__(self) -> None:
         self.userinfo: dict[str, Any] = {}
+        self.error: Exception | None = None
 
     async def authorize_redirect(
         self, request: requests.Request, redirect_uri: str
@@ -61,6 +62,8 @@ class FakeOIDCClient:
 
     async def authorize_access_token(self, request: requests.Request) -> dict[str, Any]:
         assert request.session.get("state") == "s", "login transaction cookie lost"
+        if self.error is not None:
+            raise self.error
         return {"userinfo": self.userinfo}
 
 
