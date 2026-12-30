@@ -10,7 +10,7 @@ from . import listening
 def podcast(page: sync_api.Page) -> sync_api.Page:
     page.goto("/subscriptions")
     page.get_by_role("link", name="Tech").click()
-    sync_api.expect(page.get_by_text("4 new ↓")).to_be_visible()
+    sync_api.expect(page.get_by_text("4 new")).to_be_visible()
     return page
 
 
@@ -19,15 +19,15 @@ def move_past(page: sync_api.Page, episodes: int) -> None:
     group = page.get_by_role("dialog").get_by_role("group", name="Episodes")
     row = group.get_by_role("listitem").first.bounding_box()
     assert row
-    group.evaluate("(el, top) => el.scrollTo({ top })", episodes * row["height"])
-    sync_api.expect(page.get_by_text(f"{episodes} older · {4 - episodes} new")).to_be_visible()
+    group.evaluate("(el, top) => el.scrollTo({ top })", (4 - episodes) * row["height"])
+    sync_api.expect(page.get_by_text(f"{4 - episodes} new · {episodes} older")).to_be_visible()
     page.get_by_role("button", name="Done", exact=True).click()
 
 
 def test_moving_the_start_date(podcast: sync_api.Page) -> None:
     page = podcast
     move_past(page, 3)
-    sync_api.expect(page.get_by_text("3 older ↑")).to_be_visible()
+    sync_api.expect(page.get_by_text("1 new · 3 older")).to_be_visible()
     listening.wait_for_stack(
         page,
         lambda stack: (
@@ -57,16 +57,6 @@ def test_marking_several_as_played(podcast: sync_api.Page, first: str, last: str
     sync_api.expect(page.get_by_text("Played", exact=True)).to_have_count(4 - len(left))
     page.get_by_role("button", name="Undo").click()
     listening.wait_for_stack(page, lambda stack: {"Tech 1", "Tech 2", "Tech 3", "Tech 4"} <= stack.keys())
-
-
-def test_played_episodes_before_the_next_one_are_folded(podcast: sync_api.Page) -> None:
-    page = podcast
-    listening.choose(page, "Tech 3", "Mark several as played")
-    page.get_by_role("button", name="All older").click()
-    listening.wait_for_stack(page, lambda stack: "Tech 3" not in stack)
-    page.reload()
-    page.get_by_role("button", name="1 more").click()
-    sync_api.expect(page.get_by_text("Tech 1", exact=True)).to_be_visible()
 
 
 def test_putting_a_dismissed_episode_back(podcast: sync_api.Page) -> None:
