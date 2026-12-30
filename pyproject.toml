@@ -16,7 +16,7 @@ fallback-version = "0.0.0"
 name = "podpod"
 dynamic = ["version"]
 authors = [{ name = "Joachim Jablon" }]
-description = "podpod — a podcast player built around one deterministic listening stack"
+description = "PodPod — a podcast player built around one deterministic listening stack"
 readme = "README.md"
 requires-python = ">=3.15"
 dependencies = [

@@ -8,6 +8,7 @@
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     settings: '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2.2"/><circle cx="9" cy="16" r="2.2"/>',
+    drag: '<path d="M4 9h16M4 15h16"/>',
     saved: '<path d="M12 4v11M7.5 11l4.5 4.5L16.5 11M5 20h14"/>',
   };
 </script>

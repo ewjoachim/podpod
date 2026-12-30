@@ -64,7 +64,7 @@ def create_app(config: settings.Settings | None = None) -> fastapi.FastAPI:
             await app.state.http.aclose()
             await engine.dispose()
 
-    app = fastapi.FastAPI(title="podpod", lifespan=lifespan, docs_url=None, redoc_url=None)
+    app = fastapi.FastAPI(title="PodPod", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.settings = config
     app.state.oauth = auth_routes.build_oauth(config)
 

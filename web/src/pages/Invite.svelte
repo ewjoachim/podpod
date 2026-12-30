@@ -16,8 +16,8 @@
 </script>
 
 <main class="narrow">
-  <img class="logo" src={logo} alt="podpod" />
-  <h1>Join podpod</h1>
+  <img class="logo" src={logo} alt="PodPod" />
+  <h1>Join PodPod</h1>
   {#if status === 'checking'}
     <p class="muted">Checking your invite…</p>
   {:else if status === 'invalid'}

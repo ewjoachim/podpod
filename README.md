@@ -1,4 +1,4 @@
-# podpod
+# PodPod
 
 A personal podcast player for iPhone + Mac built around one deterministic listening stack.
 
