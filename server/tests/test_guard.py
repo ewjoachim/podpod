@@ -1,8 +1,8 @@
 """SSRF guard: tested against real sockets on loopback, not mocks of our own code."""
 
 import asyncio
+import collections.abc
 import ipaddress
-from collections import abc
 
 import httpcore
 import httpx
@@ -71,7 +71,7 @@ async def _serve(handler_response: bytes) -> tuple[asyncio.Server, int, list[byt
 
 
 @pytest.fixture
-async def loopback_server() -> abc.AsyncIterator[tuple[int, list[bytes]]]:
+async def loopback_server() -> collections.abc.AsyncIterator[tuple[int, list[bytes]]]:
     server, port, seen = await _serve(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
     async with server:
         yield port, seen
@@ -119,7 +119,7 @@ class RouteToLocal(httpcore.AsyncNetworkBackend):
         port: int,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
         local_address: str | None = None,
-        socket_options: abc.Iterable[httpcore.SOCKET_OPTION] | None = None,
+        socket_options: collections.abc.Iterable[httpcore.SOCKET_OPTION] | None = None,
     ) -> httpcore.AsyncNetworkStream:
         self.connected_to.append(host)
         if host == FAKE_PUBLIC_IP:

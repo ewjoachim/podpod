@@ -1,6 +1,6 @@
 import asyncio
+import collections.abc
 import os
-from collections import abc
 
 import fastapi
 import pytest
@@ -15,7 +15,7 @@ SOUND = bytes(range(256)) * 40
 
 
 @pytest.fixture
-async def web(app: fastapi.FastAPI) -> abc.AsyncIterator[fakeweb.FakeWeb]:
+async def web(app: fastapi.FastAPI) -> collections.abc.AsyncIterator[fakeweb.FakeWeb]:
     async with fakeweb.FakeWeb() as fake:
         await app.state.http.aclose()
         app.state.http = guard.make_client(fake.backend())

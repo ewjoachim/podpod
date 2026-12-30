@@ -12,10 +12,10 @@ A multi-part series counts as one item.
 """
 
 import collections
+import collections.abc
 import dataclasses
 import datetime as dt
 import itertools
-from collections import abc
 from typing import Literal
 
 STARTED_THRESHOLD_S = 30
@@ -101,7 +101,7 @@ class _Show:
         self.new = sorted(new, key=lambda item: min(map(_age_key, item)))
         self.old = sorted(old, key=lambda item: max(map(_age_key, item)), reverse=True)
 
-    def block(self, last_played: StackEpisode | None = None) -> abc.Iterator[StackEpisode]:
+    def block(self, last_played: StackEpisode | None = None) -> collections.abc.Iterator[StackEpisode]:
         """Everything that plays while I'm on this show."""
         for e in ([last_played] if last_played else []) + self.unfinished:
             if e.status is None:
@@ -111,7 +111,7 @@ class _Show:
 
 
 def build_stack(
-    shows: abc.Iterable[StackShow], episodes: abc.Iterable[StackEpisode]
+    shows: collections.abc.Iterable[StackShow], episodes: collections.abc.Iterable[StackEpisode]
 ) -> list[tuple[str, Section]]:
     """Episode ids in listening order, each with the reason it's there."""
     by_show: dict[str, list[StackEpisode]] = collections.defaultdict(list)
@@ -123,7 +123,7 @@ def build_stack(
     played = [e for s in ranked for e in by_show[s.id] if _started(e) and e.status != "dismissed"]
     last_played = max(played, key=_recently_played, default=None)
 
-    def sections() -> abc.Iterator[tuple[Section, abc.Iterable[StackEpisode]]]:
+    def sections() -> collections.abc.Iterator[tuple[Section, collections.abc.Iterable[StackEpisode]]]:
         others = [s for s in ranked if last_played is None or s.id != last_played.show_id]
         for s in ranked:
             if last_played is not None and s.id == last_played.show_id:

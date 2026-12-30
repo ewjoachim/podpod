@@ -1,6 +1,6 @@
 """Request-scoped dependencies: settings, database session."""
 
-from collections import abc
+import collections.abc
 from typing import Annotated
 
 import fastapi
@@ -13,7 +13,7 @@ def get_settings(request: fastapi.Request) -> settings.Settings:
     return request.app.state.settings
 
 
-async def get_db(request: fastapi.Request) -> abc.AsyncIterator[sa_asyncio.AsyncSession]:
+async def get_db(request: fastapi.Request) -> collections.abc.AsyncIterator[sa_asyncio.AsyncSession]:
     async with db.session_scope(request.app.state.sessionmaker) as session:
         # FastAPI runs yield-dependencies to completion (it calls aclose()), so the
         # transaction commits or rolls back deterministically.

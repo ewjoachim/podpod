@@ -6,8 +6,8 @@ redirects, conditional GET) runs for real.
 """
 
 import asyncio
+import collections.abc
 import dataclasses
-from collections import abc
 from typing import Self
 
 import httpcore
@@ -78,7 +78,7 @@ class _Route(httpcore.AsyncNetworkBackend):
         port: int,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
         local_address: str | None = None,
-        socket_options: abc.Iterable[httpcore.SOCKET_OPTION] | None = None,
+        socket_options: collections.abc.Iterable[httpcore.SOCKET_OPTION] | None = None,
     ) -> httpcore.AsyncNetworkStream:
         self.connected_to.append(host)
         if host == FAKE_PUBLIC_IP:

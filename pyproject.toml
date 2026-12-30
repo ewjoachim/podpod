@@ -101,6 +101,7 @@ banned-from = [
     "alembic.config",
     "asgi_lifespan",
     "authlib.integrations.starlette_client",
+    "collections",
     "collections.abc",
     "dataclasses",
     "email.utils",

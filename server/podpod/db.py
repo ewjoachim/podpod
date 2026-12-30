@@ -9,10 +9,10 @@ read-modify-write can't lose an update to a concurrent writer. Reads pay
 for it by serialising with writers, which is fine at this scale.
 """
 
+import collections.abc
 import contextlib
 import datetime as dt
 import pathlib
-from collections import abc
 from typing import Any
 
 import anyio
@@ -51,7 +51,7 @@ def make_sessionmaker(
 @contextlib.asynccontextmanager
 async def session_scope(
     maker: sa_asyncio.async_sessionmaker[sa_asyncio.AsyncSession],
-) -> abc.AsyncGenerator[sa_asyncio.AsyncSession]:
+) -> collections.abc.AsyncGenerator[sa_asyncio.AsyncSession]:
     """One transaction per request: commit on success, roll back on error.
 
     Shielded from cancellation: cancelling aiosqlite in the middle of a call leaves a task that

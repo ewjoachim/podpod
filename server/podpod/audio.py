@@ -7,6 +7,7 @@ The files on disk are the only state. A file's access time is set explicitly whe
 """
 
 import collections
+import collections.abc
 import datetime as dt
 import logging
 import mimetypes
@@ -14,7 +15,6 @@ import os
 import pathlib
 import time
 import urllib.parse
-from collections import abc
 
 import anyio
 import httpx
@@ -88,7 +88,7 @@ class AudioStore:
         finally:
             partial.unlink(missing_ok=True)
 
-    async def prefetch(self, episode_ids: abc.Iterable[str]) -> None:
+    async def prefetch(self, episode_ids: collections.abc.Iterable[str]) -> None:
         for episode_id in episode_ids:
             recently = time.monotonic() - self._failed_at.get(episode_id, -RETRY_AFTER_S) < RETRY_AFTER_S
             if recently or self.path(episode_id).exists():
@@ -99,7 +99,7 @@ class AudioStore:
                 self._failed_at[episode_id] = time.monotonic()
                 logger.info("prefetching episode %s failed: %s", episode_id, exc)
 
-    def evict(self, keep: abc.Collection[str]) -> None:
+    def evict(self, keep: collections.abc.Collection[str]) -> None:
         """Delete copies nobody needs and nobody has played for a while."""
         if not self.directory.exists():
             return

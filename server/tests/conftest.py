@@ -1,7 +1,7 @@
+import collections.abc
 import dataclasses
 import datetime as dt
 import pathlib
-from collections import abc
 from typing import Any
 
 import asgi_lifespan
@@ -70,7 +70,7 @@ class FakeOAuth:
 
 
 @pytest.fixture
-async def app(settings: podpod.settings.Settings) -> abc.AsyncIterator[fastapi.FastAPI]:
+async def app(settings: podpod.settings.Settings) -> collections.abc.AsyncIterator[fastapi.FastAPI]:
     app = main.create_app(settings)
     app.state.oauth = FakeOAuth()
     async with asgi_lifespan.LifespanManager(app):
@@ -86,7 +86,7 @@ def make_client(app: fastapi.FastAPI) -> httpx.AsyncClient:
 
 
 @pytest.fixture
-async def client(app: fastapi.FastAPI) -> abc.AsyncIterator[httpx.AsyncClient]:
+async def client(app: fastapi.FastAPI) -> collections.abc.AsyncIterator[httpx.AsyncClient]:
     async with make_client(app) as c:
         yield c
 

@@ -1,8 +1,8 @@
 """ASGI app factory. Run with: granian --interface asgi --factory podpod.main:create_app"""
 
+import collections.abc
 import contextlib
 import datetime as dt
-from collections import abc
 
 import anyio
 import fastapi
@@ -42,7 +42,7 @@ def create_app(config: settings.Settings | None = None) -> fastapi.FastAPI:
     config = config or settings.get_settings()
 
     @contextlib.asynccontextmanager
-    async def lifespan(app: fastapi.FastAPI) -> abc.AsyncGenerator[None]:
+    async def lifespan(app: fastapi.FastAPI) -> collections.abc.AsyncGenerator[None]:
         engine = db.make_engine(config.database_path)
         app.state.engine = engine
         app.state.sessionmaker = db.make_sessionmaker(engine)

@@ -1,8 +1,8 @@
 """Background work inside the app process. Runs once per process (hence one granian worker)."""
 
+import collections.abc
 import datetime as dt
 import logging
-from collections import abc
 
 import anyio
 import httpx
@@ -92,7 +92,7 @@ async def prefetch_audio(
     await store.prefetch(ahead)
 
 
-async def run_forever(tick: abc.Callable[[], abc.Awaitable[object]]) -> None:
+async def run_forever(tick: collections.abc.Callable[[], collections.abc.Awaitable[object]]) -> None:
     while True:
         try:
             await tick()

@@ -1,7 +1,7 @@
 """Episode state and the stack, through the API."""
 
+import collections.abc
 import datetime as dt
-from collections import abc
 
 import fastapi
 import httpx
@@ -14,7 +14,7 @@ pytestmark = pytest.mark.anyio
 
 
 @pytest.fixture
-async def web(app: fastapi.FastAPI) -> abc.AsyncIterator[fakeweb.FakeWeb]:
+async def web(app: fastapi.FastAPI) -> collections.abc.AsyncIterator[fakeweb.FakeWeb]:
     async with fakeweb.FakeWeb() as fake:
         await app.state.http.aclose()
         app.state.http = guard.make_client(fake.backend())
