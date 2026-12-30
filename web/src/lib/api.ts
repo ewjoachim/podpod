@@ -34,3 +34,16 @@ export function duration(seconds: number | null | undefined): string {
   const m = Math.round((seconds % 3600) / 60);
   return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`;
 }
+
+export function clock(seconds: number): string {
+  const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, Math.floor(seconds) % 60];
+  const two = (n: number): string => String(n).padStart(2, '0');
+  return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+}
+
+/** The year only shows when it isn't this one. */
+export function day(iso: string): string {
+  const date = new Date(iso);
+  const year = date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year });
+}

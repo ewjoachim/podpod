@@ -39,6 +39,7 @@ class SubscriptionOut(pydantic.BaseModel):
     paused: bool
     subscribed_at: dt.datetime
     episode_count: int
+    new_count: int
 
 
 class SubscriptionCreate(pydantic.BaseModel):
@@ -87,6 +88,28 @@ async def _out(session: deps.DB, subs: list[models.Subscription]) -> list[Subscr
         .group_by(models.Episode.feed_id)
     )
     counts: dict[str, int] = {feed_id: n for feed_id, n in rows}
+    rows = await session.execute(
+        sa.select(models.Subscription.id, sa.func.count())
+        .join(models.Episode, models.Episode.feed_id == models.Subscription.feed_id)
+        .outerjoin(
+            models.EpisodeState,
+            sa.and_(
+                models.EpisodeState.episode_id == models.Episode.id,
+                models.EpisodeState.user_id == models.Subscription.user_id,
+            ),
+        )
+        .where(
+            models.Subscription.id.in_([s.id for s in subs]),
+            models.Episode.is_video.is_(False),
+            models.EpisodeState.status.is_(None),
+            sa.or_(
+                models.Subscription.pivot_at.is_(None),
+                models.Episode.pub_date >= models.Subscription.pivot_at,
+            ),
+        )
+        .group_by(models.Subscription.id)
+    )
+    new_counts: dict[str, int] = {subscription_id: n for subscription_id, n in rows}
     return [
         SubscriptionOut(
             id=s.id,
@@ -100,6 +123,7 @@ async def _out(session: deps.DB, subs: list[models.Subscription]) -> list[Subscr
             paused=s.paused,
             subscribed_at=s.subscribed_at,
             episode_count=counts.get(s.feed_id, 0),
+            new_count=new_counts.get(s.id, 0),
         )
         for s in subs
     ]

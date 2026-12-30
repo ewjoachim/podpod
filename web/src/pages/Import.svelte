@@ -2,6 +2,7 @@
   import { api, errorMessage, type Subscription } from '../lib/api';
   import { parseFragment, parseOpml, type ImportEntry } from '../lib/import';
   import Link from '../lib/Link.svelte';
+  import PageTitle from '../lib/PageTitle.svelte';
   import { route } from '../lib/router.svelte';
 
   type Item = ImportEntry & {
@@ -54,7 +55,7 @@
 </script>
 
 <main>
-  <h1>Import podcasts</h1>
+  <PageTitle title="Import podcasts" back="/subscriptions" />
 
   {#if error}<p class="notice error">{error}</p>{/if}
 
@@ -71,9 +72,9 @@
           {finished ? `Retry ${todo.length} failed` : `Import ${todo.length}`}
         </button>
       {/if}
-      {#if finished && !running}<Link href="/subscriptions">See your subscriptions</Link>{/if}
+      {#if finished && !running}<Link href="/subscriptions">See your podcasts</Link>{/if}
     </div>
-    <ul class="subs">
+    <ul class="shows">
       {#each importable as item (item.url)}
         <li>
           <span class="grow break">
@@ -95,24 +96,28 @@
   {#if appleOnly.length}
     <h2>Can't import</h2>
     <p class="muted small">These have no public feed: they're only available in Apple Podcasts.</p>
-    <ul class="subs">
+    <ul class="shows">
       {#each appleOnly as item (item.title)}<li>{item.title}</li>{/each}
     </ul>
   {/if}
 
   {#if !running}
-    <h2>From another app</h2>
-    <p class="muted small">Most podcast apps can export your subscriptions as an OPML file.</p>
-    <input type="file" aria-label="OPML file" onchange={openFile} />
-
     <h2>From Apple Podcasts</h2>
-    <p class="muted small">
-      On your iPhone, install the shortcut once, keeping its name. Then use it to bring your podcasts here: you can
-      check the list before importing.
-    </p>
-    <div class="row">
-      <a class="button" href={SHORTCUT} target="_blank" rel="noreferrer">1. Install the shortcut</a>
-      <a class="button" href={runShortcut}>2. Get my podcasts</a>
-    </div>
+    <ol class="steps">
+      <li>
+        <strong>Install the shortcut</strong>
+        <p class="muted small">Only once, on your iPhone. Keep its name as it is.</p>
+        <a class="button wide" href={SHORTCUT} target="_blank" rel="noreferrer">Install</a>
+      </li>
+      <li>
+        <strong>Get your podcasts</strong>
+        <p class="muted small">You’ll see the list here before anything is added.</p>
+        <a class="button primary wide" href={runShortcut}>Get my podcasts</a>
+      </li>
+    </ol>
+
+    <h2>From another app</h2>
+    <p class="muted small">Export your subscriptions there as an OPML file, then open it here.</p>
+    <label class="button wide">Choose a file<input class="hidden" type="file" aria-label="OPML file" onchange={openFile} /></label>
   {/if}
 </main>

@@ -2,7 +2,7 @@
 
 import fastapi
 import pytest
-from podpod import jobs
+from podpod import db, jobs
 from podpod.feeds import refresh
 
 from . import conftest, fakeweb, feeds
@@ -93,6 +93,23 @@ async def test_pivot_and_age_limit(make_account, web: fakeweb.FakeWeb) -> None:
 
     naive = await me.client.patch(path, json={"pivot_at": "2026-01-01T00:00:00"})
     assert naive.status_code == 422
+
+
+async def test_new_episodes_are_counted(make_account, web: fakeweb.FakeWeb) -> None:
+    web.add(FEED, three_episodes())
+    me, other = await make_account(), await make_account()
+    sub = (await me.client.post("/api/subscriptions", json={"url": FEED, "start": "beginning"})).json()
+    theirs = await other.client.post("/api/subscriptions", json={"url": FEED, "start": "now"})
+    assert sub["new_count"] == 3 and theirs.json()["new_count"] == 0
+
+    path = f"/api/subscriptions/{sub['id']}"
+    episodes = {e["title"]: e for e in (await me.client.get(f"{path}/episodes")).json()}
+    at = db.utcnow().isoformat()
+    await me.client.patch(
+        f"/api/episodes/{episodes['Ep 3']['id']}/state", json={"at": at, "status": "dismissed"}
+    )
+    patched = await me.client.patch(path, json={"pivot_at": episodes["Ep 2"]["pub_date"]})
+    assert patched.json()["new_count"] == 1
 
 
 async def test_same_date_uses_episode_number(make_account, web: fakeweb.FakeWeb) -> None:

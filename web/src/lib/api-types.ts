@@ -611,6 +611,8 @@ export interface components {
             feed: components["schemas"]["FeedOut"];
             /** Id */
             id: string;
+            /** New Count */
+            new_count: number;
             /** Oldest At */
             oldest_at: string | null;
             /** Paused */

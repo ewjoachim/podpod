@@ -16,7 +16,7 @@ def test_position_is_saved_and_resumed(page: sync_api.Page) -> None:
     listening.wait_for_stack(page, lambda stack: stack["Science 1"]["position_s"] > 30)
 
     page.reload()
-    page.get_by_role("button", name="Play Science 1", exact=True).click()
+    listening.play(page, "Science 1")
     # Less than 30: it goes back a little after a break.
     listening.wait_for_position(page, 20)
 
@@ -49,11 +49,10 @@ def test_marks_made_offline_are_sent_later(page: sync_api.Page, context: sync_ap
     page.goto("/")
     listening.expect_order(page, "Tech 1")
     context.set_offline(True)
-    row = listening.titles(page).filter(has_text="Tech 1")
-    row.get_by_role("button", name="Dismiss").click()
-    listening.expect_order(page, "Tech 2")
+    listening.choose(page, "Tech 2", "Dismiss")
+    listening.expect_order(page, "Tech 1", "Tech 3")
     context.set_offline(False)
-    listening.wait_for_stack(page, lambda stack: "Tech 1" not in stack)
+    listening.wait_for_stack(page, lambda stack: "Tech 2" not in stack)
 
 
 def test_back_online_while_an_attempt_is_failing(page: sync_api.Page) -> None:
@@ -66,8 +65,8 @@ def test_back_online_while_an_attempt_is_failing(page: sync_api.Page) -> None:
             route.abort()
 
     page.route("**/api/episodes/*/state", fail, times=2)
-    row = listening.titles(page).filter(has_text="Tech 1")
-    row.get_by_role("button", name="Dismiss").click()
+    listening.player(page).get_by_role("button", name="More").click()
+    page.get_by_role("menuitem", name="Dismiss").click()
     deadline = time.monotonic() + 10
     while len(attempts) < 2:
         assert time.monotonic() < deadline

@@ -1,17 +1,16 @@
 <script lang="ts">
-  import { api, logout, type Me } from './lib/api';
-  import { clearDownloads } from './lib/downloads.svelte';
-  import { flush } from './lib/outbox';
+  import { api, type Me } from './lib/api';
   import Link from './lib/Link.svelte';
   import PlayerBar from './lib/PlayerBar.svelte';
-  import { stop } from './lib/player.svelte';
   import { navigate, route } from './lib/router.svelte';
+  import AddSubscription from './pages/AddSubscription.svelte';
   import Admin from './pages/Admin.svelte';
   import Import from './pages/Import.svelte';
   import Invite from './pages/Invite.svelte';
   import Login from './pages/Login.svelte';
   import Stack from './pages/Stack.svelte';
   import SubscriptionDetail from './pages/SubscriptionDetail.svelte';
+  import SubscriptionSettings from './pages/SubscriptionSettings.svelte';
   import Subscriptions from './pages/Subscriptions.svelte';
 
   let me: Me | null | undefined = $state(); // undefined = still loading
@@ -43,17 +42,16 @@
     loadMe();
   });
 
-  async function signOut(): Promise<void> {
-    stop();
-    await flush();
-    await logout();
-    await clearDownloads();
-    localStorage.clear();
-    location.assign('/login');
-  }
-
   let inviteToken = $derived(route.path.match(/^\/invite\/([^/]+)$/)?.[1]);
-  let subscriptionId = $derived(route.path.match(/^\/subscriptions\/([^/]+)$/)?.[1]);
+  let [, subscriptionId, settings] = $derived(route.path.match(/^\/subscriptions\/([^/]+)(\/settings)?$/) ?? []);
+  let page: 'admin' | 'add' | 'import' | 'podcasts' | 'podcast' | 'stack' = $derived.by(() => {
+    if (route.path === '/admin' && me?.is_admin) return 'admin';
+    if (route.path === '/import') return 'import';
+    if (route.path === '/subscriptions') return 'podcasts';
+    if (route.path === '/subscriptions/add') return 'add';
+    return subscriptionId ? 'podcast' : 'stack';
+  });
+  let query = $derived(new URLSearchParams(route.search).get('q') ?? '');
 </script>
 
 {#if inviteToken}
@@ -63,23 +61,26 @@
 {:else if me === null || route.path === '/login'}
   <Login />
 {:else}
-  <nav>
-    <Link href="/">Up next</Link>
-    <Link href="/subscriptions">Subscriptions</Link>
-    {#if me.is_admin}<Link href="/admin">Admin</Link>{/if}
-    <span class="spacer"></span>
-    <button class="link" onclick={signOut}>Sign out</button>
-  </nav>
-  {#if route.path === '/admin' && me.is_admin}
+  {#if page === 'admin'}
     <Admin {me} />
-  {:else if route.path === '/subscriptions'}
-    <Subscriptions />
-  {:else if route.path === '/import'}
+  {:else if page === 'import'}
     {#key route.hash}<Import />{/key}
-  {:else if subscriptionId}
-    {#key subscriptionId}<SubscriptionDetail id={subscriptionId} />{/key}
+  {:else if page === 'podcasts'}
+    <Subscriptions {me} />
+  {:else if page === 'add'}
+    {#key query}<AddSubscription {query} />{/key}
+  {:else if page === 'podcast'}
+    {#key route.path}
+      {#if settings}<SubscriptionSettings id={subscriptionId!} />{:else}<SubscriptionDetail id={subscriptionId!} />{/if}
+    {/key}
   {:else}
     <Stack />
   {/if}
-  <PlayerBar />
+  <footer class="bottom">
+    {#if page !== 'stack'}<PlayerBar />{/if}
+    <nav>
+      <Link href="/" current={page === 'stack'}>Up next</Link>
+      <Link href="/subscriptions" current={page !== 'stack'}>Podcasts</Link>
+    </nav>
+  </footer>
 {/if}

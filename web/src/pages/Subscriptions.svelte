@@ -1,13 +1,18 @@
 <script lang="ts">
-  import { api, errorMessage, type SearchResult, type Subscription } from '../lib/api';
+  import { api, errorMessage, logout, type Me, type Subscription } from '../lib/api';
+  import Artwork from '../lib/Artwork.svelte';
+  import { hue } from '../lib/colors';
+  import { clearDownloads } from '../lib/downloads.svelte';
+  import Icon from '../lib/Icon.svelte';
   import Link from '../lib/Link.svelte';
+  import { flush } from '../lib/outbox';
+  import { stop } from '../lib/player.svelte';
+  import SearchField from '../lib/SearchField.svelte';
 
+  let { me }: { me: Me } = $props();
   let subs: Subscription[] = $state([]);
   let error: string | null = $state(null);
-  let busy = $state(false);
-  let results: SearchResult[] | null = $state(null);
-  let form = $state({ query: '', start: 'now' as 'now' | 'beginning' });
-
+  let reordering = $state(false);
 
   async function load(): Promise<void> {
     const { data, error: e } = await api.GET('/api/subscriptions');
@@ -18,28 +23,6 @@
   $effect(() => {
     load();
   });
-
-  async function submit(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
-    const query = form.query.trim();
-    if (/^\S+[.:/]\S+$/.test(query)) return add(query);
-    busy = true;
-    const country = new Intl.Locale(navigator.language).region;
-    const { data, error: e } = await api.GET('/api/search', { params: { query: { q: query, country } } });
-    busy = false;
-    error = e ? errorMessage(e) : null;
-    results = data ?? null;
-  }
-
-  async function add(url: string): Promise<void> {
-    busy = true;
-    const { error: e } = await api.POST('/api/subscriptions', { body: { url, start: form.start } });
-    busy = false;
-    if (e) return void (error = errorMessage(e));
-    form = { query: '', start: 'now' };
-    results = error = null;
-    await load();
-  }
 
   /** Move within the list: one request, the server writes one row. */
   async function move(sub: Subscription, delta: -1 | 1): Promise<void> {
@@ -54,62 +37,60 @@
     });
     await load();
   }
+
+  async function signOut(): Promise<void> {
+    stop();
+    await flush();
+    await logout();
+    await clearDownloads();
+    localStorage.clear();
+    location.assign('/login');
+  }
 </script>
 
 <main>
-  <h1>Subscriptions</h1>
-
-  <form class="stack-v" onsubmit={submit}>
-    <div class="row">
-      <input placeholder="Podcast name or feed URL" autocapitalize="off" required minlength="2" bind:value={form.query} />
-      <button class="primary" disabled={busy}>{busy ? 'One moment…' : 'Find'}</button>
-    </div>
-    <div class="row muted">
-      <label><input type="radio" value="now" bind:group={form.start} /> New episodes first, older ones as filler</label>
-      <label><input type="radio" value="beginning" bind:group={form.start} /> In order from the beginning</label>
-    </div>
-  </form>
-  <p class="small"><Link href="/import">Import from Apple Podcasts or another app</Link></p>
+  <h1>Podcasts</h1>
+  <SearchField />
   {#if error}<p class="notice error">{error}</p>{/if}
 
-  {#if results}
-    <h2>Results</h2>
-    <ul class="subs">
-      {#each results as result (result.feed_url)}
-        <li>
-          {#if result.artwork_url}<img src={result.artwork_url} alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}
-          <span class="grow">{result.title}<br /><span class="muted small">{result.author ?? ''}</span></span>
-          <button disabled={busy} aria-label="Add {result.title}" onclick={() => add(result.feed_url)}>Add</button>
-        </li>
-      {:else}
-        <li class="muted">Nothing found.</li>
-      {/each}
-    </ul>
+  {#if subs.length}
+    <div class="row heading">
+      <h2 class="grow">Your order</h2>
+      <button class="link" onclick={() => (reordering = !reordering)}>{reordering ? 'Done' : 'Reorder'}</button>
+    </div>
+    <p class="muted small">New episodes play in this order. Older ones take turns when there’s nothing new.</p>
   {/if}
-
-  <h2>Your podcasts</h2>
-  <p class="muted small">New episodes play in this order. Older ones take turns when there's nothing new.</p>
-  <ul class="subs">
+  <ol class="shows">
     {#each subs as sub, i (sub.id)}
-      <li>
-        <span class="rank">{i + 1}</span>
-        {@render show(sub)}
-        <span class="reorder">
+      <li class={hue(sub.id)}>
+        {#if reordering}
+          {@render show(sub, i)}
           <button aria-label="Move up" disabled={i === 0} onclick={() => move(sub, -1)}>↑</button>
           <button aria-label="Move down" disabled={i === subs.length - 1} onclick={() => move(sub, 1)}>↓</button>
-        </span>
+        {:else}
+          <Link href="/subscriptions/{sub.id}" class="row">
+            {@render show(sub, i)}
+            {#if sub.new_count && !sub.paused}<strong class="small nowrap">{sub.new_count} new</strong>{/if}
+            <span class="muted"><Icon name="next" size={18} /></span>
+          </Link>
+        {/if}
       </li>
-    {:else}
-      <li class="muted">Nothing yet.</li>
     {/each}
-  </ul>
+  </ol>
+
+  <p class="row links">
+    <Link href="/import">Import from another app</Link>
+    {#if me.is_admin}<Link href="/admin">Admin</Link>{/if}
+    <button class="link" onclick={signOut}>Sign out</button>
+  </p>
 </main>
 
-{#snippet show(sub: Subscription)}
-  {#if sub.feed.artwork_url}<img src={sub.feed.artwork_url} alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}
+{#snippet show(sub: Subscription, i: number)}
+  <span class="rank muted">{i + 1}</span>
+  <Artwork url={sub.feed.artwork_url} size={50} />
   <span class="grow">
-    <Link href="/subscriptions/{sub.id}">{sub.feed.title ?? sub.feed.url}</Link>
-    <br /><span class="muted small">{sub.episode_count} episodes{#if sub.paused} · paused{/if}</span>
-    {#if sub.feed.last_error}<br /><span class="error small">{sub.feed.last_error}</span>{/if}
+    <strong class="ellipsis show-name">{sub.feed.title ?? sub.feed.url}</strong>
+    <span class="muted small">{sub.episode_count} episodes{sub.paused ? ' · paused' : ''}</span>
+    {#if sub.feed.last_error}<span class="error small">{sub.feed.last_error}</span>{/if}
   </span>
 {/snippet}
