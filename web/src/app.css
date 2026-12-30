@@ -191,6 +191,21 @@ main .pivot.top::before { display: none; }
 .fields input[type='number'] { width: 5rem; text-align: right; }
 main > .link.error, .panel > .link.error { margin: 0.5rem 16px; }
 
+.segments { display: flex; padding: 4px; border-radius: 12px; background: var(--card); }
+.segments button { flex: 1; background: none; color: var(--muted); border-radius: 9px; }
+.segments button[aria-pressed='true'] { background: var(--raised); color: var(--fg); }
+.skip-value { margin: 14px 0 10px; }
+.skip-value output { font-size: 2rem; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
+.skip { margin: 10px 0; padding: 12px 14px; border-radius: 16px; }
+.skip .round { width: 48px; height: 48px; }
+.skip .round:not(.primary) { background: var(--raised); }
+.cut-bar { position: relative; }
+.cut-bar::after { content: ''; position: absolute; left: calc(var(--cut) - 2px); top: 0; width: 4px; height: 28px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+.cut-bar input { --before: var(--show); --after: var(--track); }
+.cut-bar input.start { --before: var(--track); --after: var(--show); }
+.cut-bar input::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--before) var(--cut), var(--after) var(--cut)); }
+.cut-bar input::-webkit-slider-thumb { background: var(--fg); }
+
 .steps { counter-reset: step; }
 .steps li { position: relative; counter-increment: step; padding: 0 0 1.1rem 46px; }
 .steps li::before {

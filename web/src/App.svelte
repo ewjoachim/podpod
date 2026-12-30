@@ -10,6 +10,7 @@
   import Import from './pages/Import.svelte';
   import Invite from './pages/Invite.svelte';
   import Login from './pages/Login.svelte';
+  import Skips from './pages/Skips.svelte';
   import Stack from './pages/Stack.svelte';
   import SubscriptionDetail from './pages/SubscriptionDetail.svelte';
   import SubscriptionSettings from './pages/SubscriptionSettings.svelte';
@@ -45,7 +46,9 @@
   });
 
   let inviteToken = $derived(route.path.match(/^\/invite\/([^/]+)$/)?.[1]);
-  let [, subscriptionId, settings] = $derived(route.path.match(/^\/subscriptions\/([^/]+)(\/settings)?$/) ?? []);
+  let [, subscriptionId, subpage] = $derived(
+    route.path.match(/^\/subscriptions\/([^/]+)(?:\/(settings|skips))?$/) ?? [],
+  );
   let page: 'admin' | 'add' | 'import' | 'podcasts' | 'podcast' | 'stack' = $derived.by(() => {
     if (route.path === '/admin' && me?.is_admin) return 'admin';
     if (route.path === '/import') return 'import';
@@ -74,7 +77,9 @@
     {#key query}<AddSubscription {query} />{/key}
   {:else if page === 'podcast'}
     {#key route.path}
-      {#if settings}<SubscriptionSettings id={subscriptionId!} />{:else}<SubscriptionDetail id={subscriptionId!} />{/if}
+      {#if subpage === 'settings'}<SubscriptionSettings id={subscriptionId!} />
+      {:else if subpage === 'skips'}<Skips id={subscriptionId!} />
+      {:else}<SubscriptionDetail id={subscriptionId!} />{/if}
     {/key}
   {:else}
     <Stack />
