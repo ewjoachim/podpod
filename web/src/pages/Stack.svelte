@@ -75,49 +75,53 @@
   {#if first && !wide.current}<PlayerCard episode={first} />{/if}
 
   {#if following.length}
-    <div class="row heading">
-      <h2 class="grow">{m.then()}</h2>
-      {#if backlog.length || stack.total === stack.items.length}
-        <span class="muted">{m.of_content({ time: duration(newTime) })}</span>
-      {/if}
-    </div>
-    {#each groups as { show, stops } (show.episode_id)}
-      <h3 class={hue(show.subscription_id)}>
-        <Link href="/subscriptions/{show.subscription_id}"><Artwork url={show.artwork_url} size={30} />{show.show_title}</Link>
-      </h3>
+    <section class="part">
+      <div class="row heading">
+        <h2 class="grow">{m.then()}</h2>
+        {#if backlog.length || stack.total === stack.items.length}
+          <span class="muted">{m.of_content({ time: duration(newTime) })}</span>
+        {/if}
+      </div>
+      {#each groups as { show, stops } (show.episode_id)}
+        <h3 class={hue(show.subscription_id)}>
+          <Link href="/subscriptions/{show.subscription_id}"><Artwork url={show.artwork_url} size={30} />{show.show_title}</Link>
+        </h3>
+        <ul class="line episodes timed">
+          {#each stops as { item, startsIn }, i (item.episode_id)}
+            <EpisodeRow
+              episode={item}
+              actions={actions(item)}
+              hue={hue(item.subscription_id)}
+              time={duration(startsIn)}
+              note={[progress(item), day(item.pub_date)].filter(Boolean).join(' · ')}
+              first={i === 0}
+              last={i === stops.length - 1}
+            />
+          {/each}
+        </ul>
+      {/each}
+    </section>
+  {/if}
+
+  {#if backlog.length}
+    <section class="part">
+      <div class="row heading"><h2>{m.backlog()}</h2></div>
       <ul class="line episodes timed">
-        {#each stops as { item, startsIn }, i (item.episode_id)}
+        {#each backlog as { item, startsIn }, i (item.episode_id)}
           <EpisodeRow
             episode={item}
             actions={actions(item)}
             hue={hue(item.subscription_id)}
             time={duration(startsIn)}
-            note={[progress(item), day(item.pub_date)].filter(Boolean).join(' · ')}
+            artwork={item.artwork_url}
+            above={[progress(item), item.show_title].filter(Boolean).join(' · ')}
+            date={day(item.pub_date, 'short')}
             first={i === 0}
-            last={i === stops.length - 1}
+            last={i === backlog.length - 1}
           />
         {/each}
       </ul>
-    {/each}
-  {/if}
-
-  {#if backlog.length}
-    <h3>{m.backlog()}</h3>
-    <ul class="line episodes timed">
-      {#each backlog as { item, startsIn }, i (item.episode_id)}
-        <EpisodeRow
-          episode={item}
-          actions={actions(item)}
-          hue={hue(item.subscription_id)}
-          time={duration(startsIn)}
-          artwork={item.artwork_url}
-          above={[progress(item), item.show_title].filter(Boolean).join(' · ')}
-          date={day(item.pub_date, 'short')}
-          first={i === 0}
-          last={i === backlog.length - 1}
-        />
-      {/each}
-    </ul>
+    </section>
   {/if}
   {#if stack.total > stack.items.length}
     <p class="muted small">{m.more_count({ count: stack.total - stack.items.length })}</p>
