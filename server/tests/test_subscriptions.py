@@ -206,6 +206,19 @@ async def test_bad_urls_are_refused(make_account, web: fakeweb.FakeWeb, url: str
     assert (await me.client.get("/api/subscriptions")).json() == []
 
 
+async def test_subscribe_from_the_web_page(make_account, web: fakeweb.FakeWeb) -> None:
+    link = '<link rel="alternate" type="application/rss+xml" href="{}">'
+    web.add("http://show.test/", f"<html><head>{link.format('/feed.xml')}</head></html>")
+    web.add("http://loop.test/", f"<html><head>{link.format('http://show.test/')}</head></html>")
+    web.add(FEED, three_episodes())
+    me = await make_account()
+    refused = await me.client.post("/api/subscriptions", json={"url": "http://loop.test/"})
+    assert refused.status_code == 422
+    created = await me.client.post("/api/subscriptions", json={"url": "http://show.test/"})
+    assert created.status_code == 201, created.text
+    assert created.json()["feed"]["url"] == FEED
+
+
 async def test_refresh_adds_updates_and_marks_gone(
     app: fastapi.FastAPI, make_account, web: fakeweb.FakeWeb
 ) -> None:

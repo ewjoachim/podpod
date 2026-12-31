@@ -17,8 +17,8 @@
     name="q"
     type="search"
     enterkeyhint="search"
-    placeholder="Name or feed URL"
-    aria-label="Name or feed URL"
+    placeholder="Name or address"
+    aria-label="Name or address"
     autocapitalize="off"
     required
     minlength="2"

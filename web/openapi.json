@@ -2006,7 +2006,6 @@
     },
     "/api/search": {
       "get": {
-        "description": "Shows without a public feed (Apple-only ones) are left out: nothing can be done with them.",
         "operationId": "search_api_search_get",
         "parameters": [
           {

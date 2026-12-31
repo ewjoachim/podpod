@@ -41,7 +41,10 @@
     busy = true;
     const { error: e } = await api.POST('/api/subscriptions', { body: { url: chosen!.feed_url, start } });
     busy = false;
-    if (e) return void (error = errorMessage(e));
+    if (e) {
+      const hint = results ? ' Try pasting the address of its web page.' : '';
+      return void (error = errorMessage(e) + hint);
+    }
     navigate('/subscriptions');
   }
 </script>
