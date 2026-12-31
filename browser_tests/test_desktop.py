@@ -17,8 +17,7 @@ def test_queue_and_player(desktop: sync_api.Page) -> None:
     page = desktop
     listening.player(page).get_by_role("button", name="Play Tech 1").click()
     listening.wait_for_position(page, 0.5)
-    page.get_by_text("Story 1", exact=True).hover()
-    page.get_by_role("button", name="Play next: Story 1").click()
+    listening.choose(page, "Story 1", "Play next")
     listening.wait_for_stack(page, lambda stack: stack["Story 1"]["section"] == "next")
     page.get_by_role("link", name="Podcasts").click()
     sync_api.expect(listening.player(page)).to_contain_text("Tech 1")
