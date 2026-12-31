@@ -127,6 +127,7 @@ def test_marking_several_can_be_cancelled(podcast: sync_api.Page) -> None:
 
 def test_making_a_series(podcast: sync_api.Page) -> None:
     page = podcast
+    backlog = part(page, "Backlog")
 
     def in_stack(*expected: str) -> None:
         listening.wait_for_stack(
@@ -135,9 +136,9 @@ def test_making_a_series(podcast: sync_api.Page) -> None:
 
     listening.choose(page, "Tech 4", "Follow from here")
     in_stack("Tech 4", "Tech 3", "Tech 2", "Tech 1")
+    sync_api.expect(backlog).to_have_text(["Tech 3", "Tech 2", "Tech 1"])
     listening.choose(page, "Tech 1", "Make a series")
     page.get_by_role("button", name="Tech 3").click()
-    backlog = part(page, "Backlog")
     sync_api.expect(backlog).to_have_text(["Tech 1", "Tech 2", "Tech 3"])
     for pill in ("1/3", "2/3", "3/3"):
         sync_api.expect(page.get_by_text(pill, exact=True)).to_be_visible()
