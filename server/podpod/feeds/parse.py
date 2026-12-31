@@ -21,7 +21,8 @@ AUDIO_EXTENSIONS = (".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".wav", ".f
 MAX_DURATION_S = 7 * 86400
 MAX_DB_INT = 2**63 - 1
 _SPACES = re.compile(r"\s+")
-_NAME_AND_EMAIL = re.compile(r"(?P<name>.*?)\s*\(\S+@\S+\)|\S+@\S+\s*\((?P<other_name>.*)\)")
+# The contact at the hosting company, that feedparser would take for the author.
+_OWNER = re.compile(rb"<itunes:owner>.*?</itunes:owner>", re.DOTALL)
 
 
 class FeedParseError(Exception):
@@ -155,14 +156,12 @@ def _description(entry: Any) -> str | None:
 
 
 def _author(meta: Any) -> str | None:
-    """Feedparser adds the owner's email: "Someone (someone@show.test)"."""
-    author = _plain(meta.get("author")) or _plain(meta.get("itunes_author"))
-    match = _NAME_AND_EMAIL.fullmatch(author or "")
-    return (match["name"] or match["other_name"] or None) if match else author
+    """Without the email that feedparser may add to the name."""
+    return _plain((meta.get("author_detail") or {}).get("name")) or _plain(meta.get("author"))
 
 
 def parse_feed(body: bytes) -> ParsedFeed:
-    parsed = feedparser.parse(body, resolve_relative_uris=False, sanitize_html=True)
+    parsed = feedparser.parse(_OWNER.sub(b"", body), resolve_relative_uris=False, sanitize_html=True)
     meta = parsed.get("feed", {})
     # feedparser reads anything XML-ish; `version` is empty unless it recognised a feed format.
     if not parsed.get("version"):
