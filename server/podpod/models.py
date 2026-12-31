@@ -131,7 +131,17 @@ class Feed(Base):
     artwork_url: orm.Mapped[str | None]
     link: orm.Mapped[str | None]
     description: orm.Mapped[str | None] = orm.mapped_column(sa.Text)
+    categories: orm.Mapped[list[str] | None] = orm.mapped_column(sa.JSON)
     created_at: orm.Mapped[dt.datetime] = orm.mapped_column(default=db.utcnow)
+
+
+class Category(Base):
+    """One of Apple's podcast categories."""
+
+    __tablename__ = "category"
+
+    name: orm.Mapped[str] = orm.mapped_column(primary_key=True)
+    french: orm.Mapped[str | None]
 
 
 class Episode(Base):

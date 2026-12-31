@@ -247,6 +247,7 @@ def test_details_before_and_after_adding(page: sync_api.Page) -> None:
     page.get_by_role("link", name="History").click()
     sync_api.expect(page.get_by_role("heading", name="Latest episodes")).to_be_visible()
     sync_api.expect(page.get_by_text("Paris")).to_be_visible()
+    sync_api.expect(page.get_by_text("Music History")).to_be_visible()
     page.get_by_role("link", name="Someone").click()
     page.get_by_role("link", name="History").click()
     page.get_by_role("button", name="Add", exact=True).click()

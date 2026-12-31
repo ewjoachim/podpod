@@ -91,6 +91,30 @@
         "title": "AdminUserOut",
         "type": "object"
       },
+      "CategoryOut": {
+        "properties": {
+          "french": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "French"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CategoryOut",
+        "type": "object"
+      },
       "EpisodeDetails": {
         "properties": {
           "artwork_url": {
@@ -1041,6 +1065,13 @@
             ],
             "title": "Author"
           },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryOut"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
           "description_html": {
             "anyOf": [
               {
@@ -1104,6 +1135,7 @@
           "artwork_url",
           "link",
           "description_html",
+          "categories",
           "latest",
           "subscription_id"
         ],
@@ -2149,7 +2181,6 @@
     },
     "/api/podcasts": {
       "get": {
-        "description": "Opens the feed when nobody follows it yet, but doesn't store it.",
         "operationId": "get_podcast_api_podcasts_get",
         "parameters": [
           {

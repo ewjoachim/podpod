@@ -18,6 +18,7 @@ TITLES = {show: [f"{show.title()} {n}" for n in (1, 2, 3, 4)] for show in SHOWS}
 EPISODE_S = 50
 NOTES = "<description><![CDATA[<p>About this <a href='http://notes.test/'>episode</a></p>]]></description>"
 ABOUT = "<description>One show, told slowly. Every week we take one small question and follow it as far as it goes, with the people who know it best.</description>"
+CATEGORY = '<itunes:category text="Music"><itunes:category text="Music History"/></itunes:category>'
 SESSION_TOKEN = "browser-tests"
 
 
@@ -46,7 +47,7 @@ def _add_podcasts(web: fakeweb.FakeWeb) -> None:
             )
             for n, title in reversed(list(enumerate(titles, 1)))
         ]
-        web.add(f"http://{show}.test/feed.xml", feeds.rss(ABOUT, *episodes, title=show.title()))
+        web.add(f"http://{show}.test/feed.xml", feeds.rss(ABOUT, CATEGORY, *episodes, title=show.title()))
         for n in range(1, len(titles) + 1):
             web.add(f"http://cdn.test/{show}{n}.wav", sound, content_type="audio/wav")
 
@@ -57,7 +58,7 @@ async def _sign_in(app: fastapi.FastAPI) -> None:
         if await session.get(models.AuthSession, token_hash):  # the server was restarted
             return
         user = models.User(display_name="Browser")
-        session.add(user)
+        session.add_all([user, models.Category(name="Music History", french="Histoire de la musique")])
         await session.flush()
         expires_at = db.utcnow() + dt.timedelta(days=1)
         session.add(models.AuthSession(token_hash=token_hash, user_id=user.id, expires_at=expires_at))

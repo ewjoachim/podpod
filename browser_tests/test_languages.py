@@ -15,6 +15,8 @@ def test_french(page: sync_api.Page) -> None:
     page.get_by_role("menuitem", name="Marquer plusieurs épisodes").click()
     page.get_by_role("button", name="Tech 1").click()
     sync_api.expect(page.get_by_text("1 épisode marqué comme écouté")).to_be_visible()
+    page.goto("/podcast?url=http://tech.test/feed.xml&name=Tech")
+    sync_api.expect(page.get_by_text("Histoire de la musique")).to_be_visible()
     page.goto("/subscriptions")
     page.get_by_role("searchbox").fill("http://history.test/missing")
     page.keyboard.press("Enter")

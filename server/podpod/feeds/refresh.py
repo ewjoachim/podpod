@@ -82,6 +82,7 @@ async def _apply(
     feed.title = parsed.title or feed.title
     feed.author, feed.artwork_url = parsed.author, parsed.artwork_url
     feed.link, feed.description = parsed.link, parsed.description
+    feed.categories = parsed.categories
     if fetched.moved_to and fetched.moved_to != feed.url:
         taken = await session.scalar(sa.select(models.Feed.id).where(models.Feed.url == fetched.moved_to))
         if taken is None:

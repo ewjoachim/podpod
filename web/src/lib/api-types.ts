@@ -188,10 +188,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Podcast
-         * @description Opens the feed when nobody follows it yet, but doesn't store it.
-         */
+        /** Get Podcast */
         get: operations["get_podcast_api_podcasts_get"];
         put?: never;
         post?: never;
@@ -398,6 +395,13 @@ export interface components {
             is_admin: boolean;
             /** Last Seen At */
             last_seen_at: string | null;
+        };
+        /** CategoryOut */
+        CategoryOut: {
+            /** French */
+            french?: string | null;
+            /** Name */
+            name: string;
         };
         /** EpisodeDetails */
         EpisodeDetails: {
@@ -670,6 +674,8 @@ export interface components {
             artwork_url: string | null;
             /** Author */
             author: string | null;
+            /** Categories */
+            categories: components["schemas"]["CategoryOut"][];
             /** Description Html */
             description_html: string | null;
             /** Feed Url */
