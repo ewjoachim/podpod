@@ -68,7 +68,8 @@
   /** Everything on the page between `end` and this episode, except the one playing. */
   function markTo(other: Episode): Promise<void> {
     const listed = [...following, ...backlog];
-    const ends = [listed.indexOf(end!), listed.indexOf(other)];
+    // By id: the list may have been loaded again since the first tap.
+    const ends = [end!, other].map(({ id }) => listed.findIndex((ep) => ep.id === id));
     end = null;
     const ids = listed
       .slice(Math.min(...ends), Math.max(...ends) + 1)

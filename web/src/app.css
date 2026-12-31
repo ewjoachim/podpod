@@ -134,7 +134,7 @@ li.show .handle { display: grid; place-items: center; width: 44px; height: 50px;
 }
 .line .current .rail::after { background: var(--accent); border-color: var(--accent); }
 .line .current .episode { font-weight: 600; }
-.line .dim > :not(.rail) { opacity: 0.55; }
+.line .dim > :not(.rail, .menu) { opacity: 0.55; }
 .pill { padding: 1px 10px; border-radius: 99px; background: var(--track); }
 .line .picked { background: var(--marker); border-radius: 10px; }
 .episode {
