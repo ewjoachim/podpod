@@ -218,7 +218,7 @@ main > .link.error, .panel > .link.error { margin: 0.5rem 16px; }
   position: fixed; inset: 0 auto 0 0; width: 344px; padding: 24px 20px 12px; border-right: 1px solid var(--line);
   display: flex; flex-direction: column; overflow-y: auto;
 }
-.brand { margin: 0 0 20px; font: 400 1.6rem/1 'Leckerli One', cursive; }
+.brand { margin: 0 0 20px; color: var(--fg); font: 400 1.6rem/1 'Leckerli One', cursive; }
 .brand img { border-radius: 10px; }
 .side nav { display: grid; gap: 4px; margin-bottom: 24px; }
 .side nav a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 10px; color: var(--muted); }
