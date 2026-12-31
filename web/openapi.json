@@ -1290,6 +1290,10 @@
       },
       "SubscriptionOut": {
         "properties": {
+          "backlog_count": {
+            "title": "Backlog Count",
+            "type": "integer"
+          },
           "episode_count": {
             "title": "Episode Count",
             "type": "integer"
@@ -1300,13 +1304,13 @@
           "filters": {
             "$ref": "#/components/schemas/Filters"
           },
+          "following_count": {
+            "title": "Following Count",
+            "type": "integer"
+          },
           "id": {
             "title": "Id",
             "type": "string"
-          },
-          "new_count": {
-            "title": "New Count",
-            "type": "integer"
           },
           "paused": {
             "title": "Paused",
@@ -1323,10 +1327,6 @@
               }
             ],
             "title": "Pivot At"
-          },
-          "played_count": {
-            "title": "Played Count",
-            "type": "integer"
           },
           "rank": {
             "title": "Rank",
@@ -1355,10 +1355,6 @@
           "trim_start_s": {
             "title": "Trim Start S",
             "type": "integer"
-          },
-          "unplayed_count": {
-            "title": "Unplayed Count",
-            "type": "integer"
           }
         },
         "required": [
@@ -1373,9 +1369,8 @@
           "filters",
           "subscribed_at",
           "episode_count",
-          "played_count",
-          "unplayed_count",
-          "new_count"
+          "following_count",
+          "backlog_count"
         ],
         "title": "SubscriptionOut",
         "type": "object"

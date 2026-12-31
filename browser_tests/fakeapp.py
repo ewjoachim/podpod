@@ -14,7 +14,6 @@ from tests import fakeweb, feeds
 SHOWS = ("tech", "story", "science")
 TITLES = {show: [f"{show.title()} {n}" for n in (1, 2, 3, 4)] for show in SHOWS} | {
     "history": ["Rome 1/2", "Oslo", "Rome 2/2", "Paris"],
-    "daily": [f"Daily {n}" for n in range(1, 41)],
 }
 EPISODE_S = 50
 NOTES = "<description><![CDATA[<p>About this <a href='http://notes.test/'>episode</a></p>]]></description>"
