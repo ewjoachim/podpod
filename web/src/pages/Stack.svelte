@@ -9,7 +9,7 @@
   import type { Action } from '../lib/MenuButton.svelte';
   import PlayerCard from '../lib/PlayerCard.svelte';
   import { left, play, refresh, upFirst } from '../lib/player.svelte';
-  import { mouse, wide } from '../lib/screen';
+  import { wide } from '../lib/screen';
   import { stack } from '../lib/stack.svelte';
 
   type Stop = { item: StackItem; startsIn: number };
@@ -53,8 +53,8 @@
     { label: 'Play now', run: () => play(item) },
     playNextAction(item),
     { label: 'Mark as played', run: () => markPlayed(item) },
-    // With a mouse, the titles are links instead.
-    ...(mouse.current ? [] : [goToDetails(item), goToPodcast(item)]),
+    goToDetails(item),
+    goToPodcast(item),
   ];
   const progress = (item: StackItem): string =>
     [item.section === 'next' && 'Play next', item.position_s > 0 && `${duration(Math.max(60, left(item)))} left`]
@@ -89,7 +89,6 @@
           <EpisodeRow
             episode={item}
             actions={actions(item)}
-            inline={mouse.current}
             hue={hue(item.subscription_id)}
             time={duration(startsIn)}
             note={progress(item)}
@@ -108,7 +107,6 @@
         <EpisodeRow
           episode={item}
           actions={actions(item)}
-          inline={mouse.current}
           hue={hue(item.subscription_id)}
           time={duration(startsIn)}
           note={[item.show_title, progress(item)].filter(Boolean).join(' · ')}
