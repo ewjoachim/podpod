@@ -9,8 +9,9 @@ from playwright import sync_api
 @pytest.fixture
 def shows(page: sync_api.Page) -> sync_api.Locator:
     page.goto("/subscriptions")
-    page.get_by_role("button", name="Reorder").click()
-    return page.locator(".shows li")
+    shows = page.locator(".shows li")
+    sync_api.expect(shows).to_have_count(3)
+    return shows
 
 
 def names(shows: sync_api.Locator) -> list[str]:

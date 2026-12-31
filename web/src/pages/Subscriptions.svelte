@@ -17,7 +17,6 @@
   let subs: Subscription[] = $state([]);
   let saved: Subscription[] = [];
   let error: string | null = $state(null);
-  let reordering = $state(false);
 
   async function load(): Promise<void> {
     const { data, error: e } = await api.GET('/api/subscriptions');
@@ -61,12 +60,7 @@
   {#if error}<p class="notice error">{error}</p>{/if}
 
   {#if subs.length}
-    <div class="row heading">
-      <h2 class="grow">Your order</h2>
-      <button class="link" onclick={() => (reordering = !reordering)}>{reordering ? 'Done' : 'Reorder'}</button>
-    </div>
-  {/if}
-  {#if reordering}
+    <h2 class="order-title">Your order</h2>
     <ol
       class="shows"
       aria-label="Your order"
@@ -76,17 +70,15 @@
     >
       {#each subs as sub, i (sub.id)}
         <li class={['show', hue(sub.id)]} aria-label={sub.feed.title} animate:flip={{ duration: FLIP_MS }}>
-          {@render show(sub, i)}
+          <span class="rank muted">{i + 1}</span>
           <span class="handle muted" {@attach fromAction(dragHandle)} aria-label="Move {sub.feed.title}"><Icon name="drag" /></span>
-        </li>
-      {/each}
-    </ol>
-  {:else}
-    <ol class="shows">
-      {#each subs as sub, i (sub.id)}
-        <li class={['show', hue(sub.id)]}>
           <Link href="/subscriptions/{sub.id}" class="row">
-            {@render show(sub, i)}
+            <Artwork url={sub.feed.artwork_url} size={50} />
+            <span class="grow">
+              <strong class="ellipsis show-name">{sub.feed.title ?? sub.feed.url}</strong>
+              <span class="muted small">{sub.following_count} following · {sub.backlog_count} in backlog{sub.paused ? ' · paused' : ''}</span>
+              {#if sub.feed.last_error}<span class="error small">{sub.feed.last_error}</span>{/if}
+            </span>
             <span class="muted"><Icon name="next" size={18} /></span>
           </Link>
         </li>
@@ -102,13 +94,3 @@
     </p>
   {/if}
 </main>
-
-{#snippet show(sub: Subscription, i: number)}
-  <span class="rank muted">{i + 1}</span>
-  <Artwork url={sub.feed.artwork_url} size={50} />
-  <span class="grow">
-    <strong class="ellipsis show-name">{sub.feed.title ?? sub.feed.url}</strong>
-    <span class="muted small">{sub.following_count} following · {sub.backlog_count} in backlog{sub.paused ? ' · paused' : ''}</span>
-    {#if sub.feed.last_error}<span class="error small">{sub.feed.last_error}</span>{/if}
-  </span>
-{/snippet}
