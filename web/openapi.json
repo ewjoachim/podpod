@@ -180,6 +180,28 @@
             "title": "Listened S",
             "type": "number"
           },
+          "part_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Index"
+          },
+          "part_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Total"
+          },
           "position_s": {
             "title": "Position S",
             "type": "number"
@@ -222,6 +244,8 @@
           "itunes_episode",
           "link",
           "gone_from_feed",
+          "part_index",
+          "part_total",
           "side",
           "left_out",
           "status",
@@ -1976,7 +2000,7 @@
     },
     "/api/subscriptions/{subscription_id}/episodes": {
       "get": {
-        "description": "In listening order: from the pivot on, oldest first; then before it, newest first.",
+        "description": "In listening order: from the pivot on, oldest first; then before it, newest first.\n\nThe parts of a series stay together, in order.",
         "operationId": "list_episodes_api_subscriptions__subscription_id__episodes_get",
         "parameters": [
           {

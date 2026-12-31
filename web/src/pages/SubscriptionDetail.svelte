@@ -21,11 +21,10 @@
   let end: Episode | null = $state(null);
   const path = () => ({ params: { path: { subscription_id: id } } });
 
-  let open = $derived(episodes.filter((ep) => ep.status === 'open'));
   // The server lists what plays first at the top: the followed ones oldest first, then the backlog newest first.
   let following = $derived(episodes.filter((ep) => ep.side === 'new').reverse());
   let backlog = $derived(episodes.filter((ep) => ep.side === 'old'));
-  let waiting = $derived(open.filter((ep) => !ep.left_out));
+  let waiting = $derived(episodes.filter((ep) => ep.status === 'open' && !ep.left_out));
 
   async function load(): Promise<void> {
     const [s, e] = await Promise.all([
@@ -62,13 +61,15 @@
     marked = [];
   }
 
-  /** Everything between `end` and this date, except the episode playing. */
-  function markTo(b: number): Promise<void> {
-    const a = Date.parse(end!.pub_date);
-    const between = ({ pub_date }: Episode) =>
-      Date.parse(pub_date) >= Math.min(a, b) && Date.parse(pub_date) <= Math.max(a, b);
+  /** Everything on the page between `end` and this episode, except the one playing. */
+  function markTo(other: Episode): Promise<void> {
+    const listed = [...following, ...backlog];
+    const ends = [listed.indexOf(end!), listed.indexOf(other)];
     end = null;
-    const ids = open.filter((ep) => between(ep) && ep.id !== player.episode?.episode_id).map((ep) => ep.id);
+    const ids = listed
+      .slice(Math.min(...ends), Math.max(...ends) + 1)
+      .filter((ep) => ep.status === 'open' && ep.id !== player.episode?.episode_id)
+      .map((ep) => ep.id);
     return markAll(ids, 'played');
   }
 
@@ -88,6 +89,11 @@
       { label: 'Mark several as played', run: () => markFrom(ep) },
       { label: 'Mark as played', run: () => markPlayed(episode).then(load) },
     ];
+  }
+
+  function partOf({ part_index, part_total }: Episode): string | undefined {
+    if (!part_index) return undefined;
+    return part_total ? `${part_index}/${part_total}` : `Part ${part_index}`;
   }
 
   function note(ep: Episode): string {
@@ -119,12 +125,12 @@
   <EpisodeRow
     episode={fromEpisode(ep, sub!)}
     actions={actions(ep)}
-    onpick={end ? () => markTo(Date.parse(ep.pub_date)) : undefined}
+    onpick={end ? () => markTo(ep) : undefined}
     picked={end?.id === ep.id}
     hue={hue(id)}
     note={note(ep)}
     dim={ep.is_video || ep.left_out || ep.status !== 'open'}
-    pill={ep.status !== 'open' ? 'Played' : ep.left_out ? 'Filtered out' : undefined}
+    pill={ep.status !== 'open' ? 'Played' : ep.left_out ? 'Filtered out' : partOf(ep)}
     {first}
     {last}
   />
@@ -156,8 +162,8 @@
     {#if end}
       <div class="notice row sticky" role="status">
         <span>Now tap the last one</span>
-        <button class="link" onclick={() => markTo(-Infinity)}>All older</button>
-        <button class="link" onclick={() => markTo(Infinity)}>All newer</button>
+        <button class="link" onclick={() => markTo([...following, ...backlog].at(-1)!)}>All older</button>
+        <button class="link" onclick={() => markTo([...following, ...backlog].at(0)!)}>All newer</button>
         <button class="link" onclick={() => (end = null)}>Cancel</button>
       </div>
     {/if}
