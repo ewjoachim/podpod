@@ -24,6 +24,13 @@ def test_queue_and_player(desktop: sync_api.Page) -> None:
     sync_api.expect(listening.player(page)).to_contain_text("Tech 1")
 
 
+def test_the_name_leads_home(desktop: sync_api.Page) -> None:
+    page = desktop
+    page.get_by_role("link", name="Podcasts").click()
+    page.get_by_role("link", name="PodPod").click()
+    sync_api.expect(page.get_by_role("heading", name="Up next")).to_be_visible()
+
+
 def test_settings_beside_the_episodes(desktop: sync_api.Page) -> None:
     page = desktop
     page.get_by_role("link", name="Podcasts").click()
