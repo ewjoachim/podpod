@@ -188,10 +188,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Search
-         * @description Shows without a public feed (Apple-only ones) are left out: nothing can be done with them.
-         */
+        /** Search */
         get: operations["search_api_search_get"];
         put?: never;
         post?: never;

@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext import asyncio as sa_asyncio
 
 from podpod import db, models
-from podpod.feeds import fetch, groups, parse
+from podpod.feeds import discover, fetch, groups, parse
 
 logger = logging.getLogger(__name__)
 _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:(?!\d)")
@@ -25,6 +25,14 @@ _NOT_A_URL = "That doesn't look like a feed URL."
 
 class FeedError(Exception):
     """A feed couldn't be fetched or parsed. The message is safe to show to the user."""
+
+
+class NotAFeedError(FeedError):
+    """The URL leads to something else, such as a web page. ``feed_url`` is the feed it announces."""
+
+    def __init__(self, message: str, feed_url: str | None) -> None:
+        super().__init__(message)
+        self.feed_url = feed_url
 
 
 def normalize_feed_url(raw: str) -> str:
@@ -59,7 +67,8 @@ async def _fetch_and_parse(
         parsed = await anyio.to_thread.run_sync(parse.parse_feed, fetched.body)
     except parse.FeedParseError as exc:
         msg = f"That URL isn't a podcast feed: {exc}"
-        raise FeedError(msg) from exc
+        feed_url = await anyio.to_thread.run_sync(discover.find_feed, fetched.body, url)
+        raise NotAFeedError(msg, feed_url) from exc
     return fetched, parsed
 
 
@@ -113,7 +122,18 @@ async def _apply(
 async def add_feed(
     maker: sa_asyncio.async_sessionmaker[sa_asyncio.AsyncSession], client: httpx.AsyncClient, url: str
 ) -> str:
-    """Return the id of the feed at ``url``, fetching and storing it if it's new."""
+    """Return the id of the feed at ``url``, or announced by the page there. Store it if it's new."""
+    try:
+        return await _add_feed(maker, client, url)
+    except NotAFeedError as exc:
+        if exc.feed_url is None:
+            raise
+        return await _add_feed(maker, client, exc.feed_url)
+
+
+async def _add_feed(
+    maker: sa_asyncio.async_sessionmaker[sa_asyncio.AsyncSession], client: httpx.AsyncClient, url: str
+) -> str:
     url = normalize_feed_url(url)
     async with db.session_scope(maker) as session:
         feed_id = await session.scalar(sa.select(models.Feed.id).where(models.Feed.url == url))
