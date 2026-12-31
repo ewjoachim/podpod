@@ -247,6 +247,8 @@ export interface paths {
         /**
          * List Episodes
          * @description In listening order: from the pivot on, oldest first; then before it, newest first.
+         *
+         *     The parts of a series stay together, in order.
          */
         get: operations["list_episodes_api_subscriptions__subscription_id__episodes_get"];
         put?: never;
@@ -347,6 +349,10 @@ export interface components {
             link: string | null;
             /** Listened S */
             listened_s: number;
+            /** Part Index */
+            part_index: number | null;
+            /** Part Total */
+            part_total: number | null;
             /** Position S */
             position_s: number;
             /**

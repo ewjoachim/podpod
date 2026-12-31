@@ -174,6 +174,20 @@ def test_old_group_is_one_turn_and_is_not_split_by_a_new_episode() -> None:
     assert w.stack().startswith("t9 C3 ")
 
 
+def test_show_order_keeps_series_together() -> None:
+    w = World()
+    w.add("t1", "t3", group_key="g")
+    w.add("t2", "T4")
+    w.update("t1", part_index=1, status="played")
+    w.update("t3", part_index=2)
+    w.update("t9", group_key="h", part_index=1)
+    w.add("T3", group_key="h", part_index=2)
+    tech = [e for e in w.episodes.values() if e.show_id == "t"]
+    order = stack.show_order(tech, PIVOT)
+    assert " ".join(name for name, _ in order) == "t9 T3 T1 T2 T4 t8 t7 t1 t3 t2"
+    assert [name for name, side in order if side == "new"] == ["t9", "T3", "T1", "T2", "T4"]
+
+
 @pytest.mark.parametrize("seed", range(30))
 def test_the_list_is_what_really_plays(seed: int) -> None:
     """Playing the first episode to its end leaves the rest of the list as announced.

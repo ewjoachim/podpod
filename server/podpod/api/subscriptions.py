@@ -75,6 +75,8 @@ class EpisodeOut(pydantic.BaseModel):
     itunes_episode: int | None
     link: str | None
     gone_from_feed: bool
+    part_index: int | None
+    part_total: int | None
     side: stack.Side
     left_out: bool
     status: episodes.EpisodeStatus
@@ -257,21 +259,14 @@ async def refresh_subscription(
 async def list_episodes(
     subscription_id: str, user: sessions.CurrentUser, session: deps.DB
 ) -> list[EpisodeOut]:
-    """In listening order: from the pivot on, oldest first; then before it, newest first."""
+    """In listening order: from the pivot on, oldest first; then before it, newest first.
+
+    The parts of a series stay together, in order."""
     sub = await _get(session, user, subscription_id)
-    # The feed lists newest first, so a higher feed_index means older at equal dates.
-    oldest_first = list(
-        await session.scalars(
-            sa.select(models.Episode)
-            .where(models.Episode.feed_id == sub.feed_id)
-            .order_by(
-                models.Episode.pub_date,
-                models.Episode.itunes_episode,
-                models.Episode.part_index,
-                models.Episode.feed_index.desc(),
-            )
-        )
-    )
+    found = {
+        e.id: e
+        for e in await session.scalars(sa.select(models.Episode).where(models.Episode.feed_id == sub.feed_id))
+    }
     states = {
         s.episode_id: s
         for s in await session.scalars(
@@ -280,10 +275,22 @@ async def list_episodes(
             .where(models.EpisodeState.user_id == user.id, models.Episode.feed_id == sub.feed_id)
         )
     }
-    sides = {e.id: stack.side_of(e.pub_date, sub.pivot_at) for e in oldest_first}
+    order = stack.show_order(
+        (
+            stack.StackEpisode(
+                id=e.id,
+                show_id=e.feed_id,
+                pub_date=e.pub_date,
+                feed_index=e.feed_index,
+                itunes_episode=e.itunes_episode,
+                part_index=e.part_index,
+                group_key=e.group_key,
+            )
+            for e in found.values()
+        ),
+        sub.pivot_at,
+    )
     rules = filtering.Filters.model_validate_json(sub.filters_json)
-    new = [e for e in oldest_first if sides[e.id] == "new"]
-    before = [e for e in reversed(oldest_first) if sides[e.id] != "new"]
     return [
         EpisodeOut(
             id=e.id,
@@ -296,12 +303,14 @@ async def list_episodes(
             itunes_episode=e.itunes_episode,
             link=e.link,
             gone_from_feed=e.gone_from_feed_at is not None,
-            side=sides[e.id],
+            part_index=e.part_index,
+            part_total=e.part_total,
+            side=side,
             left_out=rules.leave_out(e.title, e.duration_s),
             status=episodes.episode_status(states.get(e.id)),
             position_s=states[e.id].position_s if e.id in states else 0,
             listened_s=states[e.id].listened_s if e.id in states else 0,
             last_played_at=states[e.id].last_played_at if e.id in states else None,
         )
-        for e in new + before
+        for e, side in ((found[episode_id], side) for episode_id, side in order)
     ]

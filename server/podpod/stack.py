@@ -58,6 +58,40 @@ def _age_key(e: StackEpisode) -> tuple[dt.datetime, int, int, int]:
     return (e.pub_date, e.itunes_episode or 0, e.part_index or 0, -e.feed_index)
 
 
+def _part_key(e: StackEpisode) -> tuple[int, tuple[dt.datetime, int, int, int]]:
+    return (e.part_index or 0, _age_key(e))
+
+
+def _items(
+    episodes: collections.abc.Iterable[StackEpisode],
+) -> collections.abc.Collection[list[StackEpisode]]:
+    """Each series, in no particular order, and each other episode on its own."""
+    groups: dict[str, list[StackEpisode]] = collections.defaultdict(list)
+    for e in episodes:
+        groups[e.group_key or f"single:{e.id}"].append(e)
+    return groups.values()
+
+
+def _item_side(item: list[StackEpisode], pivot_at: dt.datetime | None) -> Side:
+    return "new" if any(side_of(e.pub_date, pivot_at) == "new" for e in item) else "old"
+
+
+def _sort_sides(new: list[list[StackEpisode]], old: list[list[StackEpisode]]) -> None:
+    new.sort(key=lambda item: min(map(_age_key, item)))
+    old.sort(key=lambda item: max(map(_age_key, item)), reverse=True)
+
+
+def show_order(
+    episodes: collections.abc.Iterable[StackEpisode], pivot_at: dt.datetime | None
+) -> list[tuple[str, Side]]:
+    """All the episode ids of one show, played or not, in listening order."""
+    sides: dict[Side, list[list[StackEpisode]]] = {"new": [], "old": []}
+    for item in _items(episodes):
+        sides[_item_side(item, pivot_at)].append(sorted(item, key=_part_key))
+    _sort_sides(**sides)
+    return [(e.id, side) for side, items in sides.items() for item in items for e in item]
+
+
 def _started(e: StackEpisode) -> bool:
     return e.last_played_at is not None and e.listened_s >= STARTED_THRESHOLD_S
 
@@ -73,31 +107,23 @@ class _Show:
     def __init__(self, show: StackShow, episodes: list[StackEpisode]) -> None:
         self.id = show.id
         self.rank = show.rank
-        groups: dict[str, list[StackEpisode]] = collections.defaultdict(list)
-        for e in episodes:
-            groups[e.group_key or f"single:{e.id}"].append(e)
-
         self.unfinished = sorted(
             (e for e in episodes if e.status is None and _started(e)), key=_recently_played, reverse=True
         )
         self.last_completed_at = max((e.completed_at for e in episodes if e.completed_at), default=None)
         self.rest_of_group: dict[str, list[StackEpisode]] = {}
-        new: list[list[StackEpisode]] = []
-        old: list[list[StackEpisode]] = []
-        for members in groups.values():
-            sides = {side_of(e.pub_date, show.pivot_at) for e in members}
+        self.new: list[list[StackEpisode]] = []
+        self.old: list[list[StackEpisode]] = []
+        for members in _items(episodes):
             left = sorted(
                 (e for e in members if e.status is None and (_started(e) or not e.left_out)),
-                key=lambda e: (e.part_index or 0, _age_key(e)),
+                key=_part_key,
             )
             self.rest_of_group |= {e.id: left for e in members}
             waiting = [e for e in left if not _started(e)]
-            if waiting and "new" in sides:
-                new.append(waiting)
-            elif waiting:
-                old.append(waiting)
-        self.new = sorted(new, key=lambda item: min(map(_age_key, item)))
-        self.old = sorted(old, key=lambda item: max(map(_age_key, item)), reverse=True)
+            if waiting:
+                (self.new if _item_side(members, show.pivot_at) == "new" else self.old).append(waiting)
+        _sort_sides(self.new, self.old)
 
     def block(self, last_played: StackEpisode | None = None) -> collections.abc.Iterator[StackEpisode]:
         """Everything that plays while I'm on this show."""
