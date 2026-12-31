@@ -14,6 +14,16 @@ def podcast(page: sync_api.Page) -> sync_api.Page:
     return page
 
 
+def subscribe(page: sync_api.Page, show: str) -> None:
+    """Subscribe to one more podcast, and open its page."""
+    page.goto("/subscriptions")
+    body = {"url": f"http://{show}.test/feed.xml"}
+    headers = {"Origin": page.url.removesuffix("/subscriptions")}
+    page.request.post("/api/subscriptions", data=body, headers=headers)
+    page.reload()
+    page.get_by_role("link", name=show.title()).click()
+
+
 def part(page: sync_api.Page, title: str) -> sync_api.Locator:
     """The episodes under a heading."""
     return page.locator(f".heading:has(h2:text-is('{title}')) ~ ul").first.locator(".ellipsis:first-child")
@@ -38,11 +48,7 @@ def test_following_from_an_episode(podcast: sync_api.Page) -> None:
 
 
 def test_series_stay_together(page: sync_api.Page) -> None:
-    page.goto("/subscriptions")
-    headers = {"Origin": page.url.removesuffix("/subscriptions")}
-    page.request.post("/api/subscriptions", data={"url": "http://history.test/feed.xml"}, headers=headers)
-    page.reload()
-    page.get_by_role("link", name="History").click()
+    subscribe(page, "history")
     sync_api.expect(page.get_by_text("New episodes will appear here")).to_be_visible()
     sync_api.expect(part(page, "Backlog")).to_have_text(["Paris", "Rome 1/2", "Rome 2/2", "Oslo"])
     sync_api.expect(page.locator(".pill")).to_have_text(["1/2", "2/2"])
@@ -155,3 +161,11 @@ def test_coming_back_to_the_same_place(podcast: sync_api.Page) -> None:
     listening.choose(page, "Tech 2", "Details")
     page.get_by_role("button", name="Back", exact=True).click()
     page.wait_for_function("scrollY >= 100")
+
+
+def test_jumping_to_either_end(page: sync_api.Page) -> None:
+    subscribe(page, "daily")
+    page.get_by_role("button", name="Go to the bottom").click()
+    sync_api.expect(page.get_by_text("Daily 1", exact=True)).to_be_in_viewport()
+    page.get_by_role("button", name="Go to the top").click()
+    sync_api.expect(page.get_by_text("Daily 40", exact=True)).to_be_in_viewport()

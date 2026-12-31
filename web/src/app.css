@@ -147,6 +147,12 @@ li.show .handle { display: grid; place-items: center; width: 44px; height: 50px;
 h3:has(+ .timed) { padding-left: 57px; }
 h3 a { display: flex; align-items: center; gap: 10px; min-height: 34px; color: inherit; }
 
+/* No height of its own: it floats over the end of the list. */
+.jump { position: sticky; bottom: calc(68px + env(safe-area-inset-bottom)); height: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; }
+body:has(.player-bar) .jump { bottom: calc(148px + env(safe-area-inset-bottom)); }
+.jump .icon { background: var(--raised); border-radius: 0 0 22px 22px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.25); clip-path: inset(0 -20px -20px); }
+.jump .icon:first-child { border-radius: 22px 22px 0 0; clip-path: inset(-20px -20px 0); }
+
 .back { margin-left: -12px; }
 .episode-header { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-bottom: 16px; }
 .episode-header > div { flex: 1 1 240px; }
@@ -223,6 +229,7 @@ main > .link.error, .panel > .link.error { margin: 0.5rem 16px; }
 
 @media (min-width: 1000px) {
   body:has(.side) { padding-left: 344px; }
+  .side ~ main .jump { bottom: 24px; }
   .side ~ main { max-width: 960px; padding: 28px 40px 3rem 24px; }
   body:has(.panel) { padding-right: 320px; }
 }

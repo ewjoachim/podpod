@@ -185,6 +185,12 @@
       following,
     )}
     {#if backlog.length}{@render part('Backlog', 'Plays when you’re up to date, latest first', backlog)}{/if}
+    {#if episodes.length > 20}
+      <div class="jump">
+        <button class="icon" aria-label="Go to the top" onclick={() => scrollTo(0, 0)}><Icon name="up" /></button>
+        <button class="icon" aria-label="Go to the bottom" onclick={() => scrollTo(0, document.body.scrollHeight)}><Icon name="down" /></button>
+      </div>
+    {/if}
   {/if}
 </main>
 
