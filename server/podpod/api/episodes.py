@@ -98,6 +98,7 @@ async def user_stack(session: deps.DB, user_id: str) -> list[tuple[str, stack.Se
             models.EpisodeState.status_source,
             models.EpisodeState.status_at,
             models.EpisodeState.play_next_at,
+            models.EpisodeState.own_series,
         )
         .outerjoin(
             models.EpisodeState,
@@ -116,8 +117,8 @@ async def user_stack(session: deps.DB, user_id: str) -> list[tuple[str, stack.Se
                 pub_date=r.pub_date,
                 feed_index=r.feed_index,
                 itunes_episode=r.itunes_episode,
-                part_index=r.part_index,
-                group_key=r.group_key,
+                group_key=key,
+                part_index=index,
                 listened_s=r.listened_s or 0,
                 last_played_at=r.last_played_at,
                 status=r.status,
@@ -126,6 +127,7 @@ async def user_stack(session: deps.DB, user_id: str) -> list[tuple[str, stack.Se
                 left_out=rules[r.feed_id].leave_out(r.title, r.duration_s),
             )
             for r in rows
+            for key, index in [stack.series_of(r.group_key, r.part_index, r.own_series)]
         ],
     )
 

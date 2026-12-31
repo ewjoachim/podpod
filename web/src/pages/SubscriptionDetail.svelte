@@ -19,8 +19,9 @@
   let episodes: Episode[] = $state([]);
   let error: string | null = $state(null);
   let marked: string[] = $state([]);
-  /** One end of the episodes to mark, while choosing the other. */
+  /** One end of a range of episodes, while choosing the other. */
   let end: Episode | null = $state(null);
+  let making: 'played' | 'series' = $state('played');
   const path = () => ({ params: { path: { subscription_id: id } } });
 
   /** Only how this page shows them: what plays first doesn't change. */
@@ -67,21 +68,35 @@
     await Promise.all([load(), refresh()]);
   }
 
-  function markFrom(ep: Episode): void {
+  function choose(ep: Episode, purpose: typeof making): void {
     end = ep;
+    making = purpose;
     marked = [];
   }
 
-  /** Everything on the page between `end` and this episode, except the one playing. */
-  function markTo(other: Episode): Promise<void> {
+  /** Everything on the page between `end` and this episode. */
+  function chooseTo(other: Episode): Promise<void> {
     // By id: the list may have been loaded again since the first tap.
     const ends = [end!, other].map(({ id }) => listed.findIndex((ep) => ep.id === id));
     end = null;
-    const ids = listed
-      .slice(Math.min(...ends), Math.max(...ends) + 1)
+    const between = listed.slice(Math.min(...ends), Math.max(...ends) + 1);
+    if (making === 'series') return setSeries(between.filter((ep) => !ep.is_video && !ep.left_out), true);
+    const ids = between
       .filter((ep) => ep.status === 'open' && ep.id !== player.episode?.episode_id)
       .map((ep) => ep.id);
     return markAll(ids, 'played');
+  }
+
+  async function setSeries(parts: Episode[], together: boolean): Promise<void> {
+    if (together && parts.length < 2) return;
+    try {
+      const body = { episode_ids: parts.map((ep) => ep.id), together };
+      const { error: failed } = await api.PUT('/api/subscriptions/{subscription_id}/series', { ...path(), body });
+      await Promise.all([load(), refresh()]);
+      if (failed) error = errorMessage(failed);
+    } catch {
+      error = 'No connection.';
+    }
   }
 
   function actions(ep: Episode): Action[] {
@@ -93,13 +108,20 @@
         : [{ label: 'Follow from here', run: () => patch({ pivot_at: ep.pub_date }).then(refresh) }];
     const { label, run } = playNextAction(episode, ep.status !== 'open');
     const playNext = ep.is_video || sub!.paused ? [] : [{ label, run: () => run().then(load) }];
-    if (ep.status !== 'open') return [playNow, ...playNext, ...follow, { label: 'Put back', run: () => reopen(ep.id).then(load) }, goToDetails(episode)];
+    const series = [
+      ...(ep.is_video || ep.left_out ? [] : [{ label: 'Make a series', run: () => choose(ep, 'series') }]),
+      ...(ep.series ? [{ label: 'Not a series', run: () => setSeries(episodes.filter((e) => e.series === ep.series), false) }] : []),
+    ];
+    if (ep.status !== 'open') {
+      return [playNow, ...playNext, ...follow, { label: 'Put back', run: () => reopen(ep.id).then(load) }, ...series, goToDetails(episode)];
+    }
     return [
       playNow,
       ...playNext,
       ...follow,
-      { label: 'Mark several as played', run: () => markFrom(ep) },
+      { label: 'Mark several as played', run: () => choose(ep, 'played') },
       { label: 'Mark as played', run: () => markPlayed(episode).then(load) },
+      ...series,
       goToDetails(episode),
     ];
   }
@@ -145,7 +167,7 @@
   <EpisodeRow
     episode={fromEpisode(ep, sub!)}
     actions={actions(ep)}
-    onpick={end ? () => markTo(ep) : undefined}
+    onpick={end ? () => chooseTo(ep) : undefined}
     picked={end?.id === ep.id}
     hue={hue(id)}
     note={note(ep)}
@@ -181,9 +203,13 @@
     </header>
     {#if end}
       <div class="notice row sticky" role="status">
-        <span>Now tap the last one</span>
-        <button class="link" onclick={() => markTo(listed.at(oldestFirst ? 0 : -1)!)}>All older</button>
-        <button class="link" onclick={() => markTo(listed.at(oldestFirst ? -1 : 0)!)}>All newer</button>
+        {#if making === 'series'}
+          <span>Now tap the other end of the series</span>
+        {:else}
+          <span>Now tap the last one</span>
+          <button class="link" onclick={() => chooseTo(listed.at(oldestFirst ? 0 : -1)!)}>All older</button>
+          <button class="link" onclick={() => chooseTo(listed.at(oldestFirst ? -1 : 0)!)}>All newer</button>
+        {/if}
         <button class="link" onclick={() => (end = null)}>Cancel</button>
       </div>
     {/if}

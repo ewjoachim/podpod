@@ -125,6 +125,30 @@ def test_marking_several_can_be_cancelled(podcast: sync_api.Page) -> None:
     listening.choose(page, "Tech 2", "Mark several as played")
 
 
+def test_making_a_series(podcast: sync_api.Page) -> None:
+    page = podcast
+
+    def in_stack(*expected: str) -> None:
+        listening.wait_for_stack(
+            page, lambda stack: [t for t in stack if t.startswith("Tech")] == list(expected)
+        )
+
+    listening.choose(page, "Tech 4", "Follow from here")
+    in_stack("Tech 4", "Tech 3", "Tech 2", "Tech 1")
+    listening.choose(page, "Tech 1", "Make a series")
+    page.get_by_role("button", name="Tech 3").click()
+    backlog = part(page, "Backlog")
+    sync_api.expect(backlog).to_have_text(["Tech 1", "Tech 2", "Tech 3"])
+    for pill in ("1/3", "2/3", "3/3"):
+        sync_api.expect(page.get_by_text(pill, exact=True)).to_be_visible()
+    in_stack("Tech 4", "Tech 1", "Tech 2", "Tech 3")
+
+    listening.choose(page, "Tech 2", "Not a series")
+    sync_api.expect(backlog).to_have_text(["Tech 3", "Tech 2", "Tech 1"])
+    sync_api.expect(page.get_by_text("1/3", exact=True)).to_have_count(0)
+    in_stack("Tech 4", "Tech 3", "Tech 2", "Tech 1")
+
+
 def test_adding_a_podcast_from_its_address(page: sync_api.Page) -> None:
     page.goto("/subscriptions")
     page.get_by_role("link", name="Tech").click()
