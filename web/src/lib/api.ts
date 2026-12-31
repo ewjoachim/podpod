@@ -44,8 +44,8 @@ export function clock(seconds: number): string {
 }
 
 /** The year only shows when it isn't this one. */
-export function day(iso: string): string {
+export function day(iso: string, month: 'long' | 'short' = 'long'): string {
   const date = new Date(iso);
   const year = date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
-  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year });
+  return date.toLocaleDateString(undefined, { day: 'numeric', month, year });
 }

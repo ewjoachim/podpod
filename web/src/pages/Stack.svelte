@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { duration, type StackItem } from '../lib/api';
+  import { day, duration, type StackItem } from '../lib/api';
   import Artwork from '../lib/Artwork.svelte';
   import { hue } from '../lib/colors';
   import EpisodeRow from '../lib/EpisodeRow.svelte';
@@ -91,7 +91,7 @@
             actions={actions(item)}
             hue={hue(item.subscription_id)}
             time={duration(startsIn)}
-            note={progress(item)}
+            note={[progress(item), day(item.pub_date)].filter(Boolean).join(' · ')}
             first={i === 0}
             last={i === stops.length - 1}
           />
@@ -111,6 +111,7 @@
           time={duration(startsIn)}
           artwork={item.artwork_url}
           above={[progress(item), item.show_title].filter(Boolean).join(' · ')}
+          date={day(item.pub_date, 'short')}
           first={i === 0}
           last={i === backlog.length - 1}
         />
