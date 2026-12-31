@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import type { SearchResult } from './api';
   import Artwork from './Artwork.svelte';
   import Icon from './Icon.svelte';
@@ -21,6 +22,6 @@
       </Link>
     </li>
   {:else}
-    <li class="muted">No results</li>
+    <li class="muted">{m.no_results()}</li>
   {/each}
 </ul>

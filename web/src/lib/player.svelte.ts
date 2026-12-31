@@ -1,3 +1,4 @@
+import { m } from '../paraglide/messages.js';
 import type { Episode, StackItem, Subscription } from './api';
 import { downloads, syncDownloads } from './downloads.svelte';
 import { record } from './outbox';
@@ -242,8 +243,8 @@ audio.addEventListener('error', () => {
   if (!player.episode) return;
   player.playing = player.loading = false;
   player.error = navigator.onLine
-    ? "This episode's audio couldn't be loaded."
-    : "You're offline, and this episode isn't on this device.";
+    ? m.audio_failed()
+    : m.offline();
 });
 
 addEventListener('pagehide', () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import { api, errorMessage, type SearchResult } from '../lib/api';
   import PageTitle from '../lib/PageTitle.svelte';
   import { country } from '../lib/podcasts';
@@ -20,7 +21,7 @@
       await tick();
       restoreScroll();
     } catch {
-      error = 'No connection.';
+      error = m.no_connection();
     }
   }
 
@@ -30,9 +31,9 @@
 </script>
 
 <main>
-  <PageTitle title="Add a podcast" back="/subscriptions" />
+  <PageTitle title={m.add_a_podcast()} back="/subscriptions" />
   <SearchField value={query} />
   {#if error}<p class="notice error">{error}</p>
   {:else if results}<ResultList {results} />
-  {:else if query}<p class="muted">Searching…</p>{/if}
+  {:else if query}<p class="muted">{m.searching()}</p>{/if}
 </main>

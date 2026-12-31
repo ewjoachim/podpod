@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import Artwork from './Artwork.svelte';
   import { downloads } from './downloads.svelte';
   import Icon from './Icon.svelte';
@@ -37,7 +38,7 @@
     <button class="episode" onclick={onpick}>{@render about()}</button>
   {:else}
     <Link href="/episodes/{episode.episode_id}" class="episode">{@render about()}</Link>
-    <MenuButton class="icon muted" label="More: {episode.title}" {actions}><Icon name="more" size={20} /></MenuButton>
+    <MenuButton class="icon muted" label={m.more_title({ title: episode.title })} {actions}><Icon name="more" size={20} /></MenuButton>
   {/if}
 </li>
 
@@ -51,5 +52,5 @@
     {#if note}<span class="ellipsis muted small">{note}</span>{/if}
   </span>
   {#if pill}<span class="pill small">{pill}</span>{/if}
-  {#if downloads.has(episode.episode_id)}<span class="muted"><Icon name="saved" size={16} label="On this device" /></span>{/if}
+  {#if downloads.has(episode.episode_id)}<span class="muted"><Icon name="saved" size={16} label={m.on_this_device()} /></span>{/if}
 {/snippet}

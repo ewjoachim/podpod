@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import Icon from './Icon.svelte';
   import { podcastPath } from './podcasts';
   import { navigate } from './router.svelte';
@@ -19,8 +20,8 @@
     name="q"
     type="search"
     enterkeyhint="search"
-    placeholder="Name or address"
-    aria-label="Name or address"
+    placeholder={m.search_label()}
+    aria-label={m.search_label()}
     autocapitalize="off"
     required
     minlength="2"

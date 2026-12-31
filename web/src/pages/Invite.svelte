@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import logo from '../lib/logo.svg';
   import { api } from '../lib/api';
   import SignInButtons from '../lib/SignInButtons.svelte';
@@ -17,14 +18,14 @@
 
 <main class="narrow">
   <img class="logo" src={logo} alt="PodPod" />
-  <h1>Join PodPod</h1>
+  <h1>{m.join()}</h1>
   {#if status === 'checking'}
-    <p class="muted">Checking your invite…</p>
+    <p class="muted">{m.checking_invite()}</p>
   {:else if status === 'invalid'}
-    <p class="notice error">This invite link has expired, was revoked, or was already used.</p>
+    <p class="notice error">{m.invite_invalid()}</p>
   {:else}
-    {#if note}<p class="muted">Invite: {note}</p>{/if}
-    <p>Sign in to create your account.</p>
+    {#if note}<p class="muted">{m.invite_note({ note })}</p>{/if}
+    <p>{m.sign_in_to_join()}</p>
     <SignInButtons invite={token} />
   {/if}
 </main>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import { api, type Provider } from './api';
 
   let { invite }: { invite?: string } = $props();
@@ -17,8 +18,8 @@
 <div class="stack-v">
   {#each providers as provider (provider.name)}
     <!-- A full page navigation: the provider's sign-in page is on another origin. -->
-    <a class="button primary" href={href(provider.name)}>Sign in with {provider.label}</a>
+    <a class="button primary" href={href(provider.name)}>{m.sign_in_with({ provider: provider.label })}</a>
   {:else}
-    <p class="muted">No sign-in provider is configured on this server.</p>
+    <p class="muted">{m.no_provider()}</p>
   {/each}
 </div>

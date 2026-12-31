@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import type { Me } from './api';
   import Link from './Link.svelte';
   import logo from './logo.svg';
@@ -14,13 +15,13 @@
 <aside class="side">
   <Link href="/" class="row brand"><img src={logo} alt="" width="40" height="40" /> PodPod</Link>
   <nav>
-    <Link href="/" current={page === 'stack'}>Up next</Link>
-    <Link href="/subscriptions" current={page !== 'stack' && page !== 'admin'}>Podcasts</Link>
+    <Link href="/" current={page === 'stack'}>{m.up_next()}</Link>
+    <Link href="/subscriptions" current={page !== 'stack' && page !== 'admin'}>{m.podcasts()}</Link>
   </nav>
   {#if episode}<PlayerCard {episode} />{/if}
   <p class="row small links">
     {#if me.is_admin}<Link href="/admin" current={page === 'admin'}>Admin</Link>{/if}
-    <button class="link" onclick={signOut}>Sign out</button>
+    <button class="link" onclick={signOut}>{m.sign_out()}</button>
     <span class="version">{version}</span>
   </p>
 </aside>

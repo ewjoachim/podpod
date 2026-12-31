@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import { api, day, duration, errorMessage, type Podcast } from '../lib/api';
   import Artwork from '../lib/Artwork.svelte';
   import Icon from '../lib/Icon.svelte';
@@ -16,9 +17,9 @@
     try {
       const { data, error: e } = await api.GET('/api/podcasts', { params: { query: { url } } });
       podcast = data;
-      if (e) error = errorMessage(e) + (name ? ' Try pasting the address of its web page.' : '');
+      if (e) error = errorMessage(e) + (name ? ` ${m.paste_address()}` : '');
     } catch {
-      error = 'No connection.';
+      error = m.no_connection();
     }
   }
 
@@ -30,7 +31,7 @@
       if (e) error = errorMessage(e);
       else navigate('/subscriptions');
     } catch {
-      error = 'No connection.';
+      error = m.no_connection();
     }
     busy = false;
   }
@@ -41,7 +42,7 @@
 </script>
 
 <main>
-  <button class="icon back" aria-label="Back" onclick={() => back('/subscriptions')}><Icon name="back" size={24} /></button>
+  <button class="icon back" aria-label={m.back()} onclick={() => back('/subscriptions')}><Icon name="back" size={24} /></button>
   {#if error}<p class="notice error">{error}</p>{/if}
   {#if podcast}
     <header class="episode-header">
@@ -52,29 +53,29 @@
           <Link href="/creator?{new URLSearchParams({ name: podcast.author, url: podcast.feed_url })}" class="link">{podcast.author}</Link>
         {/if}
         {#if podcast.link}
-          <p class="small"><a class="link" href={podcast.link} target="_blank" rel="noopener noreferrer">Website</a></p>
+          <p class="small"><a class="link" href={podcast.link} target="_blank" rel="noopener noreferrer">{m.website()}</a></p>
         {/if}
       </div>
     </header>
     {#if podcast.subscription_id}
-      <Link href="/subscriptions/{podcast.subscription_id}" class="button">Go to episodes</Link>
+      <Link href="/subscriptions/{podcast.subscription_id}" class="button">{m.go_to_episodes()}</Link>
     {:else}
       <form class="card choice" onsubmit={add}>
         <label>
           <input type="radio" value="now" bind:group={start} />
-          <span><strong>Follow from today</strong><br /><span class="muted small">New episodes in order, then older episodes when there’s nothing new</span></span>
+          <span><strong>{m.from_today()}</strong><br /><span class="muted small">{m.from_today_note()}</span></span>
         </label>
         <label>
           <input type="radio" value="beginning" bind:group={start} />
-          <span><strong>Follow from the beginning</strong><br /><span class="muted small">Every episode in order</span></span>
+          <span><strong>{m.from_beginning()}</strong><br /><span class="muted small">{m.from_beginning_note()}</span></span>
         </label>
-        <button class="primary wide" disabled={busy}>{busy ? 'Adding…' : 'Add'}</button>
+        <button class="primary wide" disabled={busy}>{busy ? m.adding() : m.add()}</button>
       </form>
     {/if}
     <!-- The server only lets text, simple layout and links through. -->
     {#if podcast.description_html}<div class="notes">{@html podcast.description_html}</div>{/if}
     {#if !podcast.subscription_id && podcast.latest.length}
-      <h2>Latest episodes</h2>
+      <h2>{m.latest_episodes()}</h2>
       <ul class="latest">
         {#each podcast.latest as episode}
           <li>
@@ -86,6 +87,6 @@
     {/if}
   {:else if !error}
     {#if name}<h1>{name}</h1>{/if}
-    <p class="muted">Loading…</p>
+    <p class="muted">{m.loading()}</p>
   {/if}
 </main>

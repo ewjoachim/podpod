@@ -3,13 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "messages": "paraglide-js compile --silent --strategy preferredLanguage baseLocale && node check-messages.js",
+    "dev": "npm run messages && vite",
+    "build": "npm run messages && vite build",
+    "check": "npm run messages && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "api": "uv run podpod openapi > openapi.json && openapi-typescript openapi.json --default-non-nullable false -o src/lib/api-types.ts"
   },
   "devDependencies": {
     "@fontsource/leckerli-one": "^6.0.0",
+    "@inlang/paraglide-js": "^3.5.2",
+    "@inlang/plugin-message-format": "^4.6.4",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tsconfig/svelte": "^5.0.9",
     "openapi-typescript": "^7.13.0",

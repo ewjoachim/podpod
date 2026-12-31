@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import { tick } from 'svelte';
-  import { api, day, duration, errorMessage, type Episode, type Subscription, type SubscriptionPatch } from '../lib/api';
+  import { api, day, duration, errorMessage, serverMessage, type Episode, type Subscription, type SubscriptionPatch } from '../lib/api';
   import Artwork from '../lib/Artwork.svelte';
   import { hue } from '../lib/colors';
   import EpisodeRow from '../lib/EpisodeRow.svelte';
@@ -58,7 +59,7 @@
       await api.PATCH('/api/subscriptions/{subscription_id}', { ...path(), body });
       await load();
     } catch {
-      error = "No connection.";
+      error = m.no_connection();
     }
   }
 
@@ -96,32 +97,32 @@
       await Promise.all([load(), refresh()]);
       if (failed) error = errorMessage(failed);
     } catch {
-      error = 'No connection.';
+      error = m.no_connection();
     }
   }
 
   function actions(ep: Episode): Action[] {
     const episode = fromEpisode(ep, sub!);
-    const playNow = { label: 'Play now', run: () => play(episode) };
+    const playNow = { label: m.play_now(), run: () => play(episode) };
     const follow =
       ep.id === toFollow[0]?.id
         ? []
-        : [{ label: 'Follow from here', run: () => patch({ pivot_at: ep.pub_date }).then(refresh) }];
+        : [{ label: m.follow_from_here(), run: () => patch({ pivot_at: ep.pub_date }).then(refresh) }];
     const { label, run } = playNextAction(episode, ep.status !== 'open');
     const playNext = ep.is_video || sub!.paused ? [] : [{ label, run: () => run().then(load) }];
     const series = [
-      ...(ep.is_video || ep.left_out ? [] : [{ label: 'Make a series', run: () => choose(ep, 'series') }]),
-      ...(ep.series ? [{ label: 'Not a series', run: () => setSeries(episodes.filter((e) => e.series === ep.series), false) }] : []),
+      ...(ep.is_video || ep.left_out ? [] : [{ label: m.make_series(), run: () => choose(ep, 'series') }]),
+      ...(ep.series ? [{ label: m.not_series(), run: () => setSeries(episodes.filter((e) => e.series === ep.series), false) }] : []),
     ];
     if (ep.status !== 'open') {
-      return [playNow, ...playNext, ...follow, { label: 'Put back', run: () => reopen(ep.id).then(load) }, ...series, goToDetails(episode)];
+      return [playNow, ...playNext, ...follow, { label: m.put_back(), run: () => reopen(ep.id).then(load) }, ...series, goToDetails(episode)];
     }
     return [
       playNow,
       ...playNext,
       ...follow,
-      { label: 'Mark several as played', run: () => choose(ep, 'played') },
-      { label: 'Mark as played', run: () => markPlayed(episode).then(load) },
+      { label: m.mark_several(), run: () => choose(ep, 'played') },
+      { label: m.mark_as_played(), run: () => markPlayed(episode).then(load) },
       ...series,
       goToDetails(episode),
     ];
@@ -132,7 +133,7 @@
 
   function partOf({ part_index, part_total }: Episode): string | undefined {
     if (!part_index) return undefined;
-    return part_total ? `${part_index}/${part_total}` : `Part ${part_index}`;
+    return part_total ? `${part_index}/${part_total}` : m.part({ number: part_index });
   }
 
   function note(ep: Episode): string {
@@ -140,9 +141,9 @@
     const remaining = ep.duration_s && position > 0 && ep.status === 'open' ? Math.max(60, ep.duration_s - position) : null;
     return [
       day(ep.pub_date),
-      remaining ? `${duration(remaining)} left` : duration(ep.duration_s),
-      ep.is_video && 'video',
-      ep.gone_from_feed && 'gone from feed',
+      remaining ? m.time_left({ time: duration(remaining) }) : duration(ep.duration_s),
+      ep.is_video && m.video(),
+      ep.gone_from_feed && m.gone(),
     ]
       .filter(Boolean)
       .join(' · ');
@@ -152,7 +153,7 @@
 {#snippet part(title: string, about: string, list: Episode[])}
   <div class="row heading">
     <h2 class="grow">{title}</h2>
-    <span class="muted small">{list.filter((ep) => waiting.includes(ep)).length} to play</span>
+    <span class="muted small">{m.to_play({ count: list.filter((ep) => waiting.includes(ep)).length })}</span>
   </div>
   <p class="muted small about">{about}</p>
   <ul class="line episodes">
@@ -161,7 +162,7 @@
 {/snippet}
 
 {#snippet backlogPart()}
-  {#if backlog.length}{@render part('Backlog', 'Plays when you’re up to date, latest first', backlog)}{/if}
+  {#if backlog.length}{@render part(m.backlog(), m.about_backlog(), backlog)}{/if}
 {/snippet}
 
 {#snippet row(ep: Episode, first: boolean, last: boolean)}
@@ -173,7 +174,7 @@
     hue={hue(id)}
     note={note(ep)}
     dim={ep.is_video || ep.left_out || ep.status !== 'open'}
-    pill={ep.status !== 'open' ? 'Played' : ep.left_out ? 'Filtered out' : partOf(ep)}
+    pill={ep.status !== 'open' ? m.played() : ep.left_out ? m.filtered_out() : partOf(ep)}
     {first}
     {last}
   />
@@ -183,52 +184,52 @@
   {#if error}<p class="notice error">{error}</p>{/if}
   {#if sub}
     <header class="row show">
-      <Link href="/subscriptions" class="icon" label="Back"><Icon name="back" size={24} /></Link>
+      <Link href="/subscriptions" class="icon" label={m.back()}><Icon name="back" size={24} /></Link>
       <Artwork url={sub.feed.artwork_url} size={64} />
       <div class="grow">
         <h1><Link href={podcastPath(sub.feed.url, sub.feed.title ?? '')}>{sub.feed.title ?? sub.feed.url}</Link></h1>
         <p class="muted small">
           {[
-            sub.paused && 'Paused',
+            sub.paused && m.paused(),
             sub.speed && `${sub.speed}×`,
-            sub.trim_start_s && `skips ${sub.trim_start_s}s at the start`,
-            sub.trim_end_s && `${sub.trim_start_s ? '' : 'skips '}${sub.trim_end_s}s at the end`,
+            sub.trim_start_s && m.skips_start({ seconds: sub.trim_start_s }),
+            sub.trim_end_s && m.skips_end({ seconds: sub.trim_end_s }),
           ]
             .filter(Boolean)
             .join(' · ') || (sub.feed.author ?? '')}
         </p>
       </div>
       {#if !extraWide.current}
-        <Link href="/subscriptions/{id}/settings" class="icon" label="Settings"><Icon name="settings" size={24} /></Link>
+        <Link href="/subscriptions/{id}/settings" class="icon" label={m.settings()}><Icon name="settings" size={24} /></Link>
       {/if}
     </header>
     {#if end}
       <div class="notice row sticky" role="status">
         {#if making === 'series'}
-          <span>Now tap the other end of the series</span>
+          <span>{m.tap_series_end()}</span>
         {:else}
-          <span>Now tap the last one</span>
-          <button class="link" onclick={() => chooseTo(listed.at(oldestFirst ? 0 : -1)!)}>All older</button>
-          <button class="link" onclick={() => chooseTo(listed.at(oldestFirst ? -1 : 0)!)}>All newer</button>
+          <span>{m.tap_last()}</span>
+          <button class="link" onclick={() => chooseTo(listed.at(oldestFirst ? 0 : -1)!)}>{m.all_older()}</button>
+          <button class="link" onclick={() => chooseTo(listed.at(oldestFirst ? -1 : 0)!)}>{m.all_newer()}</button>
         {/if}
-        <button class="link" onclick={() => (end = null)}>Cancel</button>
+        <button class="link" onclick={() => (end = null)}>{m.cancel()}</button>
       </div>
     {/if}
     {#if marked.length}
       <p class="notice row">
-        <span class="grow">{marked.length} {marked.length === 1 ? 'episode' : 'episodes'} marked as played</span>
-        <button class="link" onclick={() => markAll(marked, 'open')}>Undo</button>
+        <span class="grow">{m.count_marked({ count: marked.length })}</span>
+        <button class="link" onclick={() => markAll(marked, 'open')}>{m.undo()}</button>
       </p>
     {/if}
-    {#if sub.feed.last_error}<p class="notice error">Last refresh: {sub.feed.last_error}</p>{/if}
+    {#if sub.feed.last_error}<p class="notice error">{m.last_refresh({ error: serverMessage(sub.feed.last_error) })}</p>{/if}
 
     {#if episodes.length > 1}
-      <button class="link order" onclick={() => (oldestFirst = !oldestFirst)}>Show {oldestFirst ? 'newest' : 'oldest'} first</button>
+      <button class="link order" onclick={() => (oldestFirst = !oldestFirst)}>{oldestFirst ? m.newest_first() : m.oldest_first()}</button>
     {/if}
     {#if oldestFirst}{@render backlogPart()}{/if}
     {@render part(
-      'Following',
-      !following.length ? 'New episodes will appear here' : backlog.length ? 'Plays before the backlog, oldest first' : 'Plays oldest first',
+      m.following(),
+      !following.length ? m.about_following_empty() : backlog.length ? m.about_following() : m.about_following_only(),
       following,
     )}
     {#if !oldestFirst}{@render backlogPart()}{/if}

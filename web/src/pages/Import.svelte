@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import { api, errorMessage, type Subscription } from '../lib/api';
   import { parseFragment, parseOpml, type ImportEntry } from '../lib/import';
   import Link from '../lib/Link.svelte';
@@ -18,7 +19,7 @@
   const toItems = (entries: ImportEntry[]): Item[] => entries.map((e) => ({ ...e, status: 'ready' }));
 
   let items: Item[] = $state(toItems(parseFragment(route.hash)));
-  let error: string | null = $state(route.hash && !parseFragment(route.hash).length ? 'No podcasts in this link.' : null);
+  let error: string | null = $state(route.hash && !parseFragment(route.hash).length ? m.no_podcasts_in_link() : null);
   let running = $state(false);
 
   let importable = $derived(items.filter((i) => i.url));
@@ -30,7 +31,7 @@
     const file = event.currentTarget.files?.[0];
     if (!file) return;
     items = toItems(parseOpml(await file.text()));
-    error = items.length ? null : 'No podcasts found in this file. Is it an OPML export?';
+    error = items.length ? null : m.no_podcasts_in_file();
   }
 
   /** One at a time: each new subscription ranks last, so this keeps the import order. */
@@ -46,7 +47,7 @@
         item.error = e && errorMessage(e);
         item.status = data ? 'imported' : response.status === 409 ? 'known' : 'failed';
       } catch {
-        item.error = "No connection.";
+        item.error = m.no_connection();
         item.status = 'failed';
       }
     }
@@ -55,21 +56,21 @@
 </script>
 
 <main>
-  <PageTitle title="Import" back="/subscriptions" />
+  <PageTitle title={m.import()} back="/subscriptions" />
 
   {#if error}<p class="notice error">{error}</p>{/if}
 
   {#if importable.length}
     <div class="row">
       {#if running}
-        <button class="primary" disabled>Importing… {finished}/{importable.length}</button>
-        <span class="muted small">Please keep this page open.</span>
+        <button class="primary" disabled>{m.importing()} {finished}/{importable.length}</button>
+        <span class="muted small">{m.keep_open()}</span>
       {:else if todo.length}
         <button class="primary" onclick={run}>
-          {finished ? `Retry ${todo.length} failed` : `Import ${todo.length}`}
+          {finished ? m.retry_failed({ count: todo.length }) : m.import_count({ count: todo.length })}
         </button>
       {/if}
-      {#if finished && !running}<Link href="/subscriptions">See your podcasts</Link>{/if}
+      {#if finished && !running}<Link href="/subscriptions">{m.see_podcasts()}</Link>{/if}
     </div>
     <ul class="shows">
       {#each importable as item (item.url)}
@@ -81,10 +82,10 @@
             {#if item.status === 'failed'}<br /><span class="error small">{item.error}</span>{/if}
           </span>
           <span class="muted small nowrap">
-            {#if item.status === 'importing'}Importing…
-            {:else if item.status === 'imported'}✓ {item.sub?.episode_count} episodes
-            {:else if item.status === 'known'}Already subscribed
-            {:else if item.status === 'failed'}Failed
+            {#if item.status === 'importing'}{m.importing()}
+            {:else if item.status === 'imported'}✓ {m.episode_count({ count: item.sub?.episode_count ?? 0 })}
+            {:else if item.status === 'known'}{m.already_subscribed()}
+            {:else if item.status === 'failed'}{m.failed()}
             {/if}
           </span>
         </li>
@@ -93,30 +94,30 @@
   {/if}
 
   {#if appleOnly.length}
-    <h2>Can't import</h2>
-    <p class="muted small">Apple Podcasts didn’t include a feed URL for these podcasts. You’ll need to find a feed URL to import them.</p>
+    <h2>{m.cant_import()}</h2>
+    <p class="muted small">{m.cant_import_note()}</p>
     <ul class="shows">
       {#each appleOnly as item (item.title)}<li>{item.title}</li>{/each}
     </ul>
   {/if}
 
   {#if !running}
-    <h2>From Apple Podcasts</h2>
+    <h2>{m.from_apple()}</h2>
     <ol class="steps">
       <li>
-        <strong>Install the shortcut</strong>
-        <p class="muted small">Install the shortcut once on your iPhone, and don’t rename it.</p>
-        <a class="button wide" href={SHORTCUT} target="_blank" rel="noreferrer">Install</a>
+        <strong>{m.install_shortcut()}</strong>
+        <p class="muted small">{m.install_shortcut_note()}</p>
+        <a class="button wide" href={SHORTCUT} target="_blank" rel="noreferrer">{m.install()}</a>
       </li>
       <li>
-        <strong>Run it</strong>
-        <p class="muted small">You’ll get to validate the list before it’s processed.</p>
-        <a class="button primary wide" href={runShortcut}>Get my podcasts</a>
+        <strong>{m.run_it()}</strong>
+        <p class="muted small">{m.run_it_note()}</p>
+        <a class="button primary wide" href={runShortcut}>{m.get_my_podcasts()}</a>
       </li>
     </ol>
 
-    <h2>From another app</h2>
-    <p class="muted small">Export your subscriptions there as an OPML file, then open it here.</p>
-    <label class="button wide">Choose a file<input class="hidden" type="file" aria-label="OPML file" onchange={openFile} /></label>
+    <h2>{m.from_other_app()}</h2>
+    <p class="muted small">{m.from_other_app_note()}</p>
+    <label class="button wide">{m.choose_file()}<input class="hidden" type="file" aria-label={m.opml_file()} onchange={openFile} /></label>
   {/if}
 </main>

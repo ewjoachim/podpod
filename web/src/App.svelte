@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from './paraglide/messages.js';
   import { api, type Me } from './lib/api';
   import Link from './lib/Link.svelte';
   import SideColumn from './lib/SideColumn.svelte';
@@ -102,8 +103,8 @@
     <footer class="bottom">
       {#if page !== 'stack'}<PlayerBar />{/if}
       <nav>
-        <Link href="/" current={page === 'stack'}>Up next</Link>
-        <Link href="/subscriptions" current={page !== 'stack'}>Podcasts</Link>
+        <Link href="/" current={page === 'stack'}>{m.up_next()}</Link>
+        <Link href="/subscriptions" current={page !== 'stack'}>{m.podcasts()}</Link>
       </nav>
     </footer>
   {/if}
