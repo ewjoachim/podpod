@@ -109,7 +109,7 @@
   <Artwork url={sub.feed.artwork_url} size={50} />
   <span class="grow">
     <strong class="ellipsis show-name">{sub.feed.title ?? sub.feed.url}</strong>
-    <span class="muted small">{sub.episode_count} episodes{sub.paused ? ' · paused' : ''}</span>
+    <span class="muted small">{sub.unplayed_count} unplayed · {sub.played_count} played{sub.paused ? ' · paused' : ''}</span>
     {#if sub.feed.last_error}<span class="error small">{sub.feed.last_error}</span>{/if}
   </span>
 {/snippet}

@@ -145,6 +145,18 @@ li.show .handle { display: grid; place-items: center; width: 44px; height: 50px;
 .timed .time { margin-left: -8px; }
 .timed .rail { margin-left: 10px; }
 h3:has(+ .timed) { padding-left: 57px; }
+h3 a { display: flex; align-items: center; gap: 10px; min-height: 34px; color: inherit; }
+
+.back { margin-left: -12px; }
+.episode-header { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-bottom: 16px; }
+.episode-header > div { flex: 1 1 240px; }
+.episode-header h1 { font-size: 1.45rem; margin-bottom: 4px; overflow-wrap: break-word; }
+.episode-header .artwork { border-radius: 14px; }
+.episode-header p { margin: 4px 0 0; }
+.buttons { flex-wrap: wrap; }
+.notes { max-width: 68ch; margin-top: 20px; line-height: 1.55; overflow-wrap: break-word; }
+.notes a { color: var(--link); }
+.notes p:empty { display: none; }
 
 .menu {
   position: fixed; inset: auto; margin: 0; padding: 0; width: 272px; border: 0; border-radius: 14px; overflow: hidden;
@@ -235,6 +247,8 @@ main > .link.error, .panel > .link.error { margin: 0.5rem 16px; }
 [hidden] { display: none !important; }
 
 div.episode { padding-right: 12px; }
+div.episode a { color: inherit; font-weight: inherit; }
+div.episode a:hover { text-decoration: underline; }
 .episode .actions { gap: 8px; opacity: 0; }
 .episode .actions button { min-height: 34px; padding: 0 12px; border-radius: 8px; font-size: 0.9rem; background: var(--track); }
 .episode .actions button:first-child { background: #ff7a33; color: #111827; }

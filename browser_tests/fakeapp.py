@@ -16,6 +16,7 @@ TITLES = {show: [f"{show.title()} {n}" for n in (1, 2, 3, 4)] for show in SHOWS}
     "history": ["Rome 1/2", "Oslo", "Rome 2/2", "Paris"]
 }
 EPISODE_S = 50
+NOTES = "<description><![CDATA[<p>About this <a href='http://notes.test/'>episode</a></p>]]></description>"
 SESSION_TOKEN = "browser-tests"
 
 
@@ -40,6 +41,7 @@ def _add_podcasts(web: fakeweb.FakeWeb) -> None:
                 url=f"http://cdn.test/{show}{n}.wav",
                 mime="audio/wav",
                 duration=str(EPISODE_S),
+                extra=NOTES,
             )
             for n, title in reversed(list(enumerate(titles, 1)))
         ]

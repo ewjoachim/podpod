@@ -5,7 +5,7 @@
   import EpisodeRow from '../lib/EpisodeRow.svelte';
   import InstallNote from '../lib/InstallNote.svelte';
   import Link from '../lib/Link.svelte';
-  import { markPlayed, last, playNextAction, reopen } from '../lib/marks.svelte';
+  import { goToDetails, goToPodcast, markPlayed, last, playNextAction, reopen } from '../lib/marks.svelte';
   import type { Action } from '../lib/MenuButton.svelte';
   import PlayerCard from '../lib/PlayerCard.svelte';
   import { left, play, refresh, upFirst } from '../lib/player.svelte';
@@ -53,6 +53,8 @@
     { label: 'Play now', run: () => play(item) },
     playNextAction(item),
     { label: 'Mark as played', run: () => markPlayed(item) },
+    // With a mouse, the titles are links instead.
+    ...(mouse.current ? [] : [goToDetails(item), goToPodcast(item)]),
   ];
   const progress = (item: StackItem): string =>
     [item.section === 'next' && 'Play next', item.position_s > 0 && `${duration(Math.max(60, left(item)))} left`]
@@ -79,7 +81,9 @@
       {/if}
     </div>
     {#each groups as { show, stops } (show.episode_id)}
-      <h3 class={hue(show.subscription_id)}><Artwork url={show.artwork_url} size={30} />{show.show_title}</h3>
+      <h3 class={hue(show.subscription_id)}>
+        <Link href="/subscriptions/{show.subscription_id}"><Artwork url={show.artwork_url} size={30} />{show.show_title}</Link>
+      </h3>
       <ul class="line episodes timed">
         {#each stops as { item, startsIn }, i (item.episode_id)}
           <EpisodeRow

@@ -125,3 +125,33 @@ def test_filtering_episodes_out(podcast: sync_api.Page) -> None:
     page.get_by_role("link", name="Back").click()
     sync_api.expect(page.get_by_text("Filtered out")).to_have_count(2)
     sync_api.expect(page.get_by_text("2 to play")).to_be_visible()
+
+
+def test_episode_page(page: sync_api.Page) -> None:
+    page.goto("/")
+    listening.choose(page, "Tech 3", "Details")
+    sync_api.expect(page.get_by_role("heading", name="Tech 3")).to_be_visible()
+    link = page.get_by_role("link", name="episode", exact=True)
+    sync_api.expect(link).to_have_attribute("href", "http://notes.test/")
+    page.get_by_role("main").get_by_role("button", name="Play next").click()
+    listening.wait_for_stack(page, lambda stack: stack["Tech 3"]["section"] == "next")
+    page.get_by_role("button", name="Mark as played").click()
+    sync_api.expect(page.get_by_text("Played", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Put back").click()
+    sync_api.expect(page.get_by_role("button", name="Mark as played")).to_be_visible()
+    page.get_by_role("link", name="Tech", exact=True).click()
+    sync_api.expect(page.get_by_role("heading", name="Following")).to_be_visible()
+    page.go_back()
+    page.get_by_role("button", name="Back", exact=True).click()
+    sync_api.expect(page.get_by_role("heading", name="Up next")).to_be_visible()
+    listening.choose(page, "Story 1", "Go to podcast")
+    sync_api.expect(page.get_by_role("heading", name="Story")).to_be_visible()
+
+
+def test_coming_back_to_the_same_place(podcast: sync_api.Page) -> None:
+    page = podcast
+    page.set_viewport_size({"width": 390, "height": 300})
+    page.evaluate("scrollTo(0, 120)")
+    listening.choose(page, "Tech 2", "Details")
+    page.get_by_role("button", name="Back", exact=True).click()
+    page.wait_for_function("scrollY >= 100")

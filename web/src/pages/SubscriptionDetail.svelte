@@ -1,14 +1,16 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { api, day, duration, errorMessage, type Episode, type Subscription, type SubscriptionPatch } from '../lib/api';
   import Artwork from '../lib/Artwork.svelte';
   import { hue } from '../lib/colors';
   import EpisodeRow from '../lib/EpisodeRow.svelte';
   import Icon from '../lib/Icon.svelte';
   import Link from '../lib/Link.svelte';
-  import { markPlayed, playNextAction, reopen } from '../lib/marks.svelte';
+  import { goToDetails, markPlayed, playNextAction, reopen } from '../lib/marks.svelte';
   import type { Action } from '../lib/MenuButton.svelte';
   import { recordAll } from '../lib/outbox';
   import { fromEpisode, play, player, refresh } from '../lib/player.svelte';
+  import { restoreScroll } from '../lib/router.svelte';
   import { extraWide } from '../lib/screen';
   import SubscriptionSettings from './SubscriptionSettings.svelte';
 
@@ -34,6 +36,8 @@
     sub = s.data?.find((x) => x.id === id);
     episodes = e.data ?? [];
     error = e.error ? errorMessage(e.error) : null;
+    await tick();
+    restoreScroll();
   }
 
   $effect(() => {
@@ -80,14 +84,14 @@
       ep.id === following.at(-1)?.id
         ? []
         : [{ label: 'Follow from here', run: () => patch({ pivot_at: ep.pub_date }).then(refresh) }];
-    if (ep.status !== 'open') return [playNow, ...follow, { label: 'Put back', run: () => reopen(ep.id).then(load) }];
-    const playNext = playNextAction({ ...episode, subscription_id: id });
+    if (ep.status !== 'open') return [playNow, ...follow, { label: 'Put back', run: () => reopen(ep.id).then(load) }, goToDetails(episode)];
     return [
       playNow,
-      ...(ep.is_video || sub!.paused ? [] : [playNext]),
+      ...(ep.is_video || sub!.paused ? [] : [playNextAction(episode)]),
       ...follow,
       { label: 'Mark several as played', run: () => markFrom(ep) },
       { label: 'Mark as played', run: () => markPlayed(episode).then(load) },
+      goToDetails(episode),
     ];
   }
 
