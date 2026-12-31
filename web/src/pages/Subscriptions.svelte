@@ -87,7 +87,6 @@
         <li class={['show', hue(sub.id)]}>
           <Link href="/subscriptions/{sub.id}" class="row">
             {@render show(sub, i)}
-            {#if sub.new_count && !sub.paused}<strong class="small nowrap">{sub.new_count} to play</strong>{/if}
             <span class="muted"><Icon name="next" size={18} /></span>
           </Link>
         </li>
@@ -109,7 +108,7 @@
   <Artwork url={sub.feed.artwork_url} size={50} />
   <span class="grow">
     <strong class="ellipsis show-name">{sub.feed.title ?? sub.feed.url}</strong>
-    <span class="muted small">{sub.unplayed_count} unplayed · {sub.played_count} played{sub.paused ? ' · paused' : ''}</span>
+    <span class="muted small">{sub.following_count} following · {sub.backlog_count} in backlog{sub.paused ? ' · paused' : ''}</span>
     {#if sub.feed.last_error}<span class="error small">{sub.feed.last_error}</span>{/if}
   </span>
 {/snippet}

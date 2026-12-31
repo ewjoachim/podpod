@@ -702,20 +702,20 @@ export interface components {
         };
         /** SubscriptionOut */
         SubscriptionOut: {
+            /** Backlog Count */
+            backlog_count: number;
             /** Episode Count */
             episode_count: number;
             feed: components["schemas"]["FeedOut"];
             filters: components["schemas"]["Filters"];
+            /** Following Count */
+            following_count: number;
             /** Id */
             id: string;
-            /** New Count */
-            new_count: number;
             /** Paused */
             paused: boolean;
             /** Pivot At */
             pivot_at: string | null;
-            /** Played Count */
-            played_count: number;
             /** Rank */
             rank: string;
             /** Speed */
@@ -729,8 +729,6 @@ export interface components {
             trim_end_s: number;
             /** Trim Start S */
             trim_start_s: number;
-            /** Unplayed Count */
-            unplayed_count: number;
         };
         /**
          * SubscriptionPatch

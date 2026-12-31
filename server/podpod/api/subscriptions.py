@@ -40,9 +40,9 @@ class SubscriptionOut(pydantic.BaseModel):
     filters: filtering.Filters
     subscribed_at: dt.datetime
     episode_count: int
-    played_count: int
-    unplayed_count: int  # neither videos nor what the filters leave out
-    new_count: int  # the unplayed ones it follows
+    # Left to play: neither videos nor what the filters leave out.
+    following_count: int
+    backlog_count: int
 
 
 class SubscriptionCreate(pydantic.BaseModel):
@@ -120,9 +120,8 @@ async def _out(session: deps.DB, subs: list[models.Subscription]) -> list[Subscr
         if r.status is None and not r.is_video and not rules[r.id].leave_out(r.title, r.duration_s)
     ]
     episode_counts = collections.Counter(r.id for r in rows)
-    played_counts = collections.Counter(r.id for r in rows if r.status)
     unplayed_counts = collections.Counter(r.id for r in unplayed)
-    new_counts = collections.Counter(
+    following_counts = collections.Counter(
         r.id
         for r in unplayed
         if (r.id, r.group_key) in new_series or stack.side_of(r.pub_date, pivots[r.id]) == "new"
@@ -140,9 +139,8 @@ async def _out(session: deps.DB, subs: list[models.Subscription]) -> list[Subscr
             filters=rules[s.id],
             subscribed_at=s.subscribed_at,
             episode_count=episode_counts[s.id],
-            played_count=played_counts[s.id],
-            unplayed_count=unplayed_counts[s.id],
-            new_count=new_counts[s.id],
+            following_count=following_counts[s.id],
+            backlog_count=unplayed_counts[s.id] - following_counts[s.id],
         )
         for s in subs
     ]

@@ -137,7 +137,7 @@ def test_adding_a_podcast_from_its_address(page: sync_api.Page) -> None:
     page.keyboard.press("Enter")
     page.get_by_label("Follow from the beginning").check()
     page.get_by_role("button", name="Add", exact=True).click()
-    sync_api.expect(page.get_by_role("link", name="Tech")).to_contain_text("4 to play")
+    sync_api.expect(page.get_by_role("link", name="Tech")).to_contain_text("4 following · 0 in backlog")
 
 
 def test_filtering_episodes_out(podcast: sync_api.Page) -> None:
@@ -188,9 +188,18 @@ def test_coming_back_to_the_same_place(podcast: sync_api.Page) -> None:
     page.wait_for_function("scrollY >= 100")
 
 
-def test_jumping_to_either_end(page: sync_api.Page) -> None:
-    subscribe(page, "daily")
-    page.get_by_role("button", name="Go to the bottom").click()
-    sync_api.expect(page.get_by_text("Daily 1", exact=True)).to_be_in_viewport()
-    page.get_by_role("button", name="Go to the top").click()
-    sync_api.expect(page.get_by_text("Daily 40", exact=True)).to_be_in_viewport()
+def test_showing_the_oldest_first(page: sync_api.Page) -> None:
+    subscribe(page, "history")
+    listening.choose(page, "Paris", "Follow from here")
+    sync_api.expect(part(page, "Following")).to_have_text(["Paris"])
+    before = list(listening.saved_stack(page))
+    page.get_by_role("button", name="Show oldest first").click()
+    titles = page.locator("ul.episodes .title")
+    sync_api.expect(titles).to_have_text(["Rome 1/2", "Oslo", "Rome 2/2", "Paris"])
+    listening.choose(page, "Oslo", "Mark several as played")
+    page.get_by_role("button", name="All older").click()
+    sync_api.expect(page.locator(".pill")).to_have_text(["Played", "Played", "2/2"])
+    page.get_by_role("button", name="Undo").click()
+    page.get_by_role("button", name="Show newest first").click()
+    sync_api.expect(titles).to_have_text(["Paris", "Rome 1/2", "Rome 2/2", "Oslo"])
+    listening.wait_for_stack(page, lambda stack: list(stack) == before)

@@ -23,9 +23,16 @@
   let end: Episode | null = $state(null);
   const path = () => ({ params: { path: { subscription_id: id } } });
 
+  /** Only how this page shows them: what plays first doesn't change. */
+  let oldestFirst = $state(false);
   // The server lists what plays first at the top: the followed ones oldest first, then the backlog newest first.
-  let following = $derived(episodes.filter((ep) => ep.side === 'new').reverse());
-  let backlog = $derived(episodes.filter((ep) => ep.side === 'old'));
+  let toFollow = $derived(episodes.filter((ep) => ep.side === 'new'));
+  let following = $derived(oldestFirst ? toFollow : [...toFollow].reverse());
+  let backlog = $derived.by(() => {
+    const newestFirst = episodes.filter((ep) => ep.side === 'old');
+    return oldestFirst ? newestFirst.sort(byDate) : newestFirst;
+  });
+  let listed = $derived(oldestFirst ? [...backlog, ...following] : [...following, ...backlog]);
   let waiting = $derived(episodes.filter((ep) => ep.status === 'open' && !ep.left_out));
 
   async function load(): Promise<void> {
@@ -67,7 +74,6 @@
 
   /** Everything on the page between `end` and this episode, except the one playing. */
   function markTo(other: Episode): Promise<void> {
-    const listed = [...following, ...backlog];
     // By id: the list may have been loaded again since the first tap.
     const ends = [end!, other].map(({ id }) => listed.findIndex((ep) => ep.id === id));
     end = null;
@@ -82,7 +88,7 @@
     const episode = fromEpisode(ep, sub!);
     const playNow = { label: 'Play now', run: () => play(episode) };
     const follow =
-      ep.id === following.at(-1)?.id
+      ep.id === toFollow[0]?.id
         ? []
         : [{ label: 'Follow from here', run: () => patch({ pivot_at: ep.pub_date }).then(refresh) }];
     const { label, run } = playNextAction(episode, ep.status !== 'open');
@@ -97,6 +103,9 @@
       goToDetails(episode),
     ];
   }
+
+  const byDate = (a: Episode, b: Episode): number =>
+    Date.parse(a.pub_date) - Date.parse(b.pub_date) || (a.part_index ?? 0) - (b.part_index ?? 0);
 
   function partOf({ part_index, part_total }: Episode): string | undefined {
     if (!part_index) return undefined;
@@ -126,6 +135,10 @@
   <ul class="line episodes">
     {#each list as ep, i (ep.id)}{@render row(ep, i === 0, i === list.length - 1)}{/each}
   </ul>
+{/snippet}
+
+{#snippet backlogPart()}
+  {#if backlog.length}{@render part('Backlog', 'Plays when you’re up to date, latest first', backlog)}{/if}
 {/snippet}
 
 {#snippet row(ep: Episode, first: boolean, last: boolean)}
@@ -169,8 +182,8 @@
     {#if end}
       <div class="notice row sticky" role="status">
         <span>Now tap the last one</span>
-        <button class="link" onclick={() => markTo([...following, ...backlog].at(-1)!)}>All older</button>
-        <button class="link" onclick={() => markTo([...following, ...backlog].at(0)!)}>All newer</button>
+        <button class="link" onclick={() => markTo(listed.at(oldestFirst ? 0 : -1)!)}>All older</button>
+        <button class="link" onclick={() => markTo(listed.at(oldestFirst ? -1 : 0)!)}>All newer</button>
         <button class="link" onclick={() => (end = null)}>Cancel</button>
       </div>
     {/if}
@@ -182,18 +195,16 @@
     {/if}
     {#if sub.feed.last_error}<p class="notice error">Last refresh: {sub.feed.last_error}</p>{/if}
 
+    {#if episodes.length > 1}
+      <button class="link order" onclick={() => (oldestFirst = !oldestFirst)}>Show {oldestFirst ? 'newest' : 'oldest'} first</button>
+    {/if}
+    {#if oldestFirst}{@render backlogPart()}{/if}
     {@render part(
       'Following',
-      !following.length ? 'New episodes will appear here' : backlog.length ? 'Plays before the backlog, oldest first' : 'Oldest first',
+      !following.length ? 'New episodes will appear here' : backlog.length ? 'Plays before the backlog, oldest first' : 'Plays oldest first',
       following,
     )}
-    {#if backlog.length}{@render part('Backlog', 'Plays when you’re up to date, latest first', backlog)}{/if}
-    {#if episodes.length > 20}
-      <div class="jump">
-        <button class="icon" aria-label="Go to the top" onclick={() => scrollTo(0, 0)}><Icon name="up" /></button>
-        <button class="icon" aria-label="Go to the bottom" onclick={() => scrollTo(0, document.body.scrollHeight)}><Icon name="down" /></button>
-      </div>
-    {/if}
+    {#if !oldestFirst}{@render backlogPart()}{/if}
   {/if}
 </main>
 
