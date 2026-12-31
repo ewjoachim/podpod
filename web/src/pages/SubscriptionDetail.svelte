@@ -8,7 +8,6 @@
   import { markPlayed, playNextAction, reopen } from '../lib/marks.svelte';
   import type { Action } from '../lib/MenuButton.svelte';
   import { recordAll } from '../lib/outbox';
-  import PivotPicker from '../lib/PivotPicker.svelte';
   import { fromEpisode, play, player, refresh } from '../lib/player.svelte';
   import { extraWide } from '../lib/screen';
   import SubscriptionSettings from './SubscriptionSettings.svelte';
@@ -17,19 +16,16 @@
   let sub: Subscription | undefined = $state();
   let episodes: Episode[] = $state([]);
   let error: string | null = $state(null);
-  let moving = $state(false);
   let marked: string[] = $state([]);
   /** One end of the episodes to mark, while choosing the other. */
   let end: Episode | null = $state(null);
   const path = () => ({ params: { path: { subscription_id: id } } });
 
   let open = $derived(episodes.filter((ep) => ep.status === 'open'));
-  // The server lists what plays first at the top: new ones oldest first, then the others newest first.
-  let newer = $derived(episodes.filter((ep) => ep.side === 'new').reverse());
-  let older = $derived(episodes.filter((ep) => ep.side === 'old'));
+  // The server lists what plays first at the top: the followed ones oldest first, then the backlog newest first.
+  let following = $derived(episodes.filter((ep) => ep.side === 'new').reverse());
+  let backlog = $derived(episodes.filter((ep) => ep.side === 'old'));
   let waiting = $derived(open.filter((ep) => !ep.left_out));
-  let openNewer = $derived(waiting.filter((ep) => ep.side === 'new').length);
-  let openOlder = $derived(waiting.length - openNewer);
 
   async function load(): Promise<void> {
     const [s, e] = await Promise.all([
@@ -46,7 +42,6 @@
   });
 
   async function patch(body: SubscriptionPatch): Promise<void> {
-    moving = false;
     try {
       await api.PATCH('/api/subscriptions/{subscription_id}', { ...path(), body });
       await load();
@@ -80,11 +75,16 @@
   function actions(ep: Episode): Action[] {
     const episode = fromEpisode(ep, sub!);
     const playNow = { label: 'Play now', run: () => play(episode) };
-    if (ep.status !== 'open') return [playNow, { label: 'Put back', run: () => reopen(ep.id).then(load) }];
+    const follow =
+      ep.id === following.at(-1)?.id
+        ? []
+        : [{ label: 'Follow from here', run: () => patch({ pivot_at: ep.pub_date }).then(refresh) }];
+    if (ep.status !== 'open') return [playNow, ...follow, { label: 'Put back', run: () => reopen(ep.id).then(load) }];
     const playNext = playNextAction({ ...episode, subscription_id: id });
     return [
       playNow,
       ...(ep.is_video || sub!.paused ? [] : [playNext]),
+      ...follow,
       { label: 'Mark several as played', run: () => markFrom(ep) },
       { label: 'Mark as played', run: () => markPlayed(episode).then(load) },
     ];
@@ -104,6 +104,17 @@
   }
 </script>
 
+{#snippet part(title: string, about: string, list: Episode[])}
+  <div class="row heading">
+    <h2 class="grow">{title}</h2>
+    <span class="muted small">{list.filter((ep) => waiting.includes(ep)).length} to play</span>
+  </div>
+  <p class="muted small about">{about}</p>
+  <ul class="line episodes">
+    {#each list as ep, i (ep.id)}{@render row(ep, i === 0, i === list.length - 1)}{/each}
+  </ul>
+{/snippet}
+
 {#snippet row(ep: Episode, first: boolean, last: boolean)}
   <EpisodeRow
     episode={fromEpisode(ep, sub!)}
@@ -112,7 +123,6 @@
     picked={end?.id === ep.id}
     hue={hue(id)}
     note={note(ep)}
-    dashed={ep.side !== 'new'}
     dim={ep.is_video || ep.left_out || ep.status !== 'open'}
     pill={ep.status !== 'open' ? 'Played' : ep.left_out ? 'Filtered out' : undefined}
     {first}
@@ -159,33 +169,13 @@
     {/if}
     {#if sub.feed.last_error}<p class="notice error">Last refresh: {sub.feed.last_error}</p>{/if}
 
-    <div class={['pivot', 'row', hue(id)]}>
-      <span class="grow">
-        {sub.pivot_at ? `New since ${day(sub.pivot_at)}` : 'From the beginning'}<br />
-        <span class="muted small">{openNewer} new{openOlder ? ` · ${openOlder} older` : ''}</span>
-      </span>
-      <button class="link" onclick={() => (moving = true)}>Move</button>
-    </div>
-    <ul class="line episodes">
-      {#each newer as ep, i (ep.id)}{@render row(ep, i === 0, !older.length && i === newer.length - 1)}{/each}
-    </ul>
-    {#if older.length}
-      <p class={['muted small indent', newer.length && 'on-line', hue(id)]}>Older</p>
-      <ul class="line episodes">
-        {#each older as ep, i (ep.id)}{@render row(ep, !newer.length && i === 0, i === older.length - 1)}{/each}
-      </ul>
-    {/if}
+    {@render part(
+      'Following',
+      !following.length ? 'New episodes will appear here' : backlog.length ? 'Plays before the backlog, oldest first' : 'Oldest first',
+      following,
+    )}
+    {#if backlog.length}{@render part('Backlog', 'Plays when you’re up to date, latest first', backlog)}{/if}
   {/if}
 </main>
 
 {#if sub && extraWide.current}<SubscriptionSettings {id} beside={sub} onchange={load} />{/if}
-
-{#if moving && sub}
-  <PivotPicker
-    episodes={[...newer, ...older].filter((ep) => waiting.includes(ep))}
-    pivot={sub.pivot_at}
-    hue={hue(id)}
-    onsave={(pivot_at) => patch({ pivot_at })}
-    oncancel={() => (moving = false)}
-  />
-{/if}

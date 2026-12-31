@@ -25,13 +25,13 @@
         return stop;
       });
   });
-  let newer = $derived(stops.filter((s) => s.item.section !== 'old'));
-  let older = $derived(stops.filter((s) => s.item.section === 'old'));
-  let newTime = $derived(newer.reduce((sum, s) => sum + left(s.item), 0));
+  let following = $derived(stops.filter((s) => s.item.section !== 'old'));
+  let backlog = $derived(stops.filter((s) => s.item.section === 'old'));
+  let newTime = $derived(following.reduce((sum, s) => sum + left(s.item), 0));
 
   /** One group for each run of episodes of the same show. */
   let groups = $derived(
-    newer.reduce<{ show: StackItem; stops: Stop[] }[]>((all, stop) => {
+    following.reduce<{ show: StackItem; stops: Stop[] }[]>((all, stop) => {
       const group = all.at(-1);
       const same =
         group?.show.subscription_id === stop.item.subscription_id &&
@@ -71,10 +71,10 @@
   {/if}
   {#if first && !wide.current}<PlayerCard episode={first} />{/if}
 
-  {#if newer.length}
+  {#if following.length}
     <div class="row heading">
       <h2 class="grow">Then</h2>
-      {#if older.length || stack.total === stack.items.length}
+      {#if backlog.length || stack.total === stack.items.length}
         <span class="muted">{duration(newTime)} of content</span>
       {/if}
     </div>
@@ -97,10 +97,10 @@
     {/each}
   {/if}
 
-  {#if older.length}
-    <h3>Older</h3>
+  {#if backlog.length}
+    <h3>Backlog</h3>
     <ul class="line episodes timed">
-      {#each older as { item, startsIn }, i (item.episode_id)}
+      {#each backlog as { item, startsIn }, i (item.episode_id)}
         <EpisodeRow
           episode={item}
           actions={actions(item)}
@@ -108,9 +108,8 @@
           hue={hue(item.subscription_id)}
           time={duration(startsIn)}
           note={[item.show_title, progress(item)].filter(Boolean).join(' · ')}
-          dashed
           first={i === 0}
-          last={i === older.length - 1}
+          last={i === backlog.length - 1}
         />
       {/each}
     </ul>
