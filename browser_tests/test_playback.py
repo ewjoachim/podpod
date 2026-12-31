@@ -31,6 +31,30 @@ def test_next_episode_starts_by_itself(page: sync_api.Page) -> None:
     listening.expect_order(page, "Tech 2", "Tech 3")
 
 
+def mark_current_as_played(page: sync_api.Page) -> None:
+    listening.player(page).get_by_role("button", name="More").click()
+    page.get_by_role("menuitem", name="Mark as played").click()
+    listening.expect_order(page, "Tech 2", "Tech 3")
+    listening.wait_for_stack(page, lambda stack: "Tech 1" not in stack)
+
+
+def test_marking_the_playing_episode_starts_the_next(page: sync_api.Page) -> None:
+    page.goto("/")
+    listening.play(page, "Tech 1")
+    mark_current_as_played(page)
+    sync_api.expect(listening.player(page).get_by_role("button", name="Pause Tech 2")).to_be_visible()
+    listening.wait_for_position(page, 0.5)
+
+
+def test_marking_a_paused_episode_starts_nothing(page: sync_api.Page) -> None:
+    page.goto("/")
+    listening.play(page, "Tech 1")
+    listening.player(page).get_by_role("button", name="Pause Tech 1").click()
+    mark_current_as_played(page)
+    sync_api.expect(listening.player(page).get_by_role("button", name="Play Tech 2")).to_be_visible()
+    assert listening.audio(page, "paused")
+
+
 def test_show_becomes_current_after_30_seconds(page: sync_api.Page, server: conftest.Server) -> None:
     episode = listening.saved_stack(page)["Science 1"]["episode_id"]
     at = (dt.datetime.now(dt.UTC) - dt.timedelta(hours=2)).isoformat()

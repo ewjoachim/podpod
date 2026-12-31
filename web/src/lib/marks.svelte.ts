@@ -1,7 +1,7 @@
 import { m } from '../paraglide/messages.js';
 import type { StackItem } from './api';
 import type { Action } from './MenuButton.svelte';
-import { player, refresh, stop } from './player.svelte';
+import { moveOn, player, refresh } from './player.svelte';
 import { navigate } from './router.svelte';
 import { record } from './outbox';
 import { drop, playNext, stack } from './stack.svelte';
@@ -12,7 +12,7 @@ type Marked = { episode_id: string; title: string };
 export const last = $state({ played: null as Marked | null });
 
 export async function markPlayed({ episode_id, title }: Marked): Promise<void> {
-  if (player.episode?.episode_id === episode_id) stop();
+  if (player.episode?.episode_id === episode_id) moveOn();
   last.played = { episode_id, title };
   drop(episode_id);
   await record(episode_id, { status: 'played' });
