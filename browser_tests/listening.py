@@ -9,7 +9,7 @@ from playwright import sync_api
 
 def titles(page: sync_api.Page) -> sync_api.Locator:
     """In listening order: the one in the player, then the list."""
-    return page.locator(".player-card .title, ul.episodes .episode .grow > :first-child")
+    return page.locator(".player-card .title, ul.episodes .episode .title")
 
 
 def choose(page: sync_api.Page, title: str, action: str) -> None:

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Artwork from './Artwork.svelte';
   import { downloads } from './downloads.svelte';
   import Icon from './Icon.svelte';
   import MenuButton, { type Action } from './MenuButton.svelte';
@@ -12,13 +13,16 @@
     picked?: boolean;
     hue: string;
     time?: string;
+    /** Shown before the title: the podcast, when the list mixes several. */
+    artwork?: string | null;
+    above?: string;
     note?: string;
     pill?: string;
     dim?: boolean;
     first?: boolean;
     last?: boolean;
   };
-  let { episode, actions, onpick, picked, hue, time, note, pill, dim, first, last }: Props = $props();
+  let { episode, actions, onpick, picked, hue, time, artwork, above, note, pill, dim, first, last }: Props = $props();
 
   let current = $derived(player.episode?.episode_id === episode.episode_id);
 </script>
@@ -37,8 +41,10 @@
 </li>
 
 {#snippet about()}
+  {#if artwork !== undefined}<Artwork url={artwork} size={38} />{/if}
   <span class="grow">
-    <span class="ellipsis">{episode.title}</span>
+    {#if above}<span class="ellipsis muted small">{above}</span>{/if}
+    <span class="ellipsis title">{episode.title}</span>
     {#if note}<span class="ellipsis muted small">{note}</span>{/if}
   </span>
   {#if pill}<span class="pill small">{pill}</span>{/if}
