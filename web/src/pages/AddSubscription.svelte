@@ -60,11 +60,11 @@
       </div>
       <label>
         <input type="radio" value="now" bind:group={start} />
-        <span><strong>From today</strong><br /><span class="muted small">New episodes in order, then older episodes when there’s nothing new</span></span>
+        <span><strong>Follow from today</strong><br /><span class="muted small">New episodes in order, then older episodes when there’s nothing new</span></span>
       </label>
       <label>
         <input type="radio" value="beginning" bind:group={start} />
-        <span><strong>From the beginning</strong><br /><span class="muted small">Every episode in order</span></span>
+        <span><strong>Follow from the beginning</strong><br /><span class="muted small">Every episode in order</span></span>
       </label>
       <button class="primary wide" disabled={busy}>{busy ? 'Adding…' : 'Add'}</button>
     </form>

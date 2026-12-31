@@ -17,17 +17,16 @@
     time?: string;
     note?: string;
     pill?: string;
-    dashed?: boolean;
     dim?: boolean;
     first?: boolean;
     last?: boolean;
   };
-  let { episode, actions, inline, onpick, picked, hue, time, note, pill, dashed, dim, first, last }: Props = $props();
+  let { episode, actions, inline, onpick, picked, hue, time, note, pill, dim, first, last }: Props = $props();
 
   let current = $derived(player.episode?.episode_id === episode.episode_id);
 </script>
 
-<li class={[hue, { dashed, dim, current, first, last, picked }]}>
+<li class={[hue, { dim, current, first, last, picked }]}>
   {#if time !== undefined}<span class="time">{time}</span>{/if}
   <span class="rail"></span>
   {#if inline}

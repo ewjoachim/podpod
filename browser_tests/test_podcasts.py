@@ -1,4 +1,4 @@
-"""A podcast's page: which episodes count as new, and which are left out."""
+"""A podcast's page: what it follows, its backlog, and what is left out."""
 
 import pytest
 from playwright import sync_api
@@ -10,24 +10,21 @@ from . import listening
 def podcast(page: sync_api.Page) -> sync_api.Page:
     page.goto("/subscriptions")
     page.get_by_role("link", name="Tech").click()
-    sync_api.expect(page.get_by_text("4 new")).to_be_visible()
+    sync_api.expect(page.get_by_text("4 to play")).to_be_visible()
     return page
 
 
-def move_past(page: sync_api.Page, episodes: int) -> None:
-    page.get_by_role("button", name="Move").click()
-    group = page.get_by_role("dialog").get_by_role("group", name="Episodes")
-    row = group.get_by_role("listitem").first.bounding_box()
-    assert row
-    group.evaluate("(el, top) => el.scrollTo({ top })", (4 - episodes) * row["height"])
-    sync_api.expect(page.get_by_text(f"{4 - episodes} new · {episodes} older")).to_be_visible()
-    page.get_by_role("button", name="Done", exact=True).click()
+def part(page: sync_api.Page, title: str) -> sync_api.Locator:
+    """The episodes under a heading."""
+    return page.locator(f".heading:has(h2:text-is('{title}')) ~ ul").first.locator(".ellipsis:first-child")
 
 
-def test_moving_the_start_date(podcast: sync_api.Page) -> None:
+def test_following_from_an_episode(podcast: sync_api.Page) -> None:
     page = podcast
-    move_past(page, 3)
-    sync_api.expect(page.get_by_text("1 new · 3 older")).to_be_visible()
+    sync_api.expect(page.get_by_role("heading", name="Backlog")).to_have_count(0)
+    listening.choose(page, "Tech 4", "Follow from here")
+    sync_api.expect(part(page, "Following")).to_have_text(["Tech 4"])
+    sync_api.expect(part(page, "Backlog")).to_have_text(["Tech 3", "Tech 2", "Tech 1"])
     listening.wait_for_stack(
         page,
         lambda stack: (
@@ -35,8 +32,9 @@ def test_moving_the_start_date(podcast: sync_api.Page) -> None:
             and stack["Tech 3"]["section"] == "old"
         ),
     )
-    move_past(page, 0)
-    sync_api.expect(page.get_by_text("From the beginning")).to_be_visible()
+    listening.choose(page, "Tech 2", "Follow from here")
+    sync_api.expect(part(page, "Following")).to_have_text(["Tech 4", "Tech 3", "Tech 2"])
+    sync_api.expect(part(page, "Backlog")).to_have_text(["Tech 1"])
 
 
 @pytest.mark.parametrize(
@@ -87,9 +85,9 @@ def test_adding_a_podcast_from_its_address(page: sync_api.Page) -> None:
 
     page.get_by_role("searchbox").fill("http://tech.test/feed.xml")
     page.keyboard.press("Enter")
-    page.get_by_label("From the beginning").check()
+    page.get_by_label("Follow from the beginning").check()
     page.get_by_role("button", name="Add", exact=True).click()
-    sync_api.expect(page.get_by_role("link", name="Tech")).to_contain_text("4 new")
+    sync_api.expect(page.get_by_role("link", name="Tech")).to_contain_text("4 to play")
 
 
 def test_filtering_episodes_out(podcast: sync_api.Page) -> None:
@@ -108,4 +106,4 @@ def test_filtering_episodes_out(podcast: sync_api.Page) -> None:
     sync_api.expect(page.get_by_label("Shorter than")).to_have_value("90")
     page.get_by_role("link", name="Back").click()
     sync_api.expect(page.get_by_text("Filtered out")).to_have_count(2)
-    sync_api.expect(page.get_by_text("2 new")).to_be_visible()
+    sync_api.expect(page.get_by_text("2 to play")).to_be_visible()

@@ -66,10 +66,6 @@
   function filter(change: Partial<Subscription['filters']>): void {
     saving = saving.then(() => patch({ filters: { ...sub!.filters, ...change } }));
   }
-  // <input type="date"> wants YYYY-MM-DD, which is how Swedish writes dates.
-  const toInput = (iso?: string | null): string => (iso ? new Date(iso).toLocaleDateString('sv-SE') : '');
-  const fromInput = ({ currentTarget: { value } }: Changed): string | null =>
-    value ? new Date(`${value}T00:00`).toISOString() : null;
 </script>
 
 <svelte:element this={beside ? 'aside' : 'main'} class={beside && 'panel'}>
@@ -79,17 +75,6 @@
     <div class={['row', hue(id)]} hidden={!!beside}>
       <Artwork url={sub.feed.artwork_url} size={44} />
       <strong class="show-name">{sub.feed.title ?? sub.feed.url}</strong>
-    </div>
-
-    <h2 class="small muted">Episodes</h2>
-    <div class="card fields">
-      <label>
-        <span>
-          New since
-          {#if !sub.pivot_at}<br /><span class="muted small">All episodes are considered “new”</span>{/if}
-        </span>
-        <input type="date" value={toInput(sub.pivot_at)} onchange={(e) => patch({ pivot_at: fromInput(e) })} />
-      </label>
     </div>
 
     <h2 class="small muted">Filters</h2>

@@ -87,7 +87,7 @@
         <li class={['show', hue(sub.id)]}>
           <Link href="/subscriptions/{sub.id}" class="row">
             {@render show(sub, i)}
-            {#if sub.new_count && !sub.paused}<strong class="small nowrap">{sub.new_count} new</strong>{/if}
+            {#if sub.new_count && !sub.paused}<strong class="small nowrap">{sub.new_count} to play</strong>{/if}
             <span class="muted"><Icon name="next" size={18} /></span>
           </Link>
         </li>
