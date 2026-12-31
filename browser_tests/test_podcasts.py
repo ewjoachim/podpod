@@ -206,7 +206,7 @@ def test_episode_page(page: sync_api.Page) -> None:
 
 def test_coming_back_to_the_same_place(podcast: sync_api.Page) -> None:
     page = podcast
-    page.set_viewport_size({"width": 390, "height": 300})
+    page.set_viewport_size({"width": 390, "height": 160})
     page.evaluate("scrollTo(0, 120)")
     listening.choose(page, "Tech 2", "Details")
     page.get_by_role("button", name="Back", exact=True).click()
@@ -264,3 +264,28 @@ def test_an_address_without_a_podcast(page: sync_api.Page) -> None:
     page.get_by_role("searchbox").fill("http://history.test/missing")
     page.keyboard.press("Enter")
     sync_api.expect(page.get_by_text("Couldn't fetch the feed: HTTP 404")).to_be_visible()
+
+
+def test_title_stays_at_the_top(page: sync_api.Page) -> None:
+    found = [
+        {"title": f"Show {n}", "author": "Someone", "artwork_url": None, "feed_url": f"http://{n}.test/"}
+        for n in range(30)
+    ]
+    page.route("**/api/search/creator?*", lambda route: route.fulfill(json=found))
+    page.goto("/creator?name=Someone&url=http://1.test/")
+    page.get_by_role("link", name="Show 29").scroll_into_view_if_needed()
+    assert page.evaluate("scrollY") > 200
+    sync_api.expect(page.get_by_role("heading", name="Someone")).to_be_in_viewport(ratio=1)
+
+
+def test_part_titles_stay_at_the_top(podcast: sync_api.Page) -> None:
+    page = podcast
+    listening.choose(page, "Tech 3", "Follow from here")
+    sync_api.expect(part(page, "Following")).to_have_text(["Tech 4", "Tech 3"])
+    page.set_viewport_size({"width": 390, "height": 160})
+    following, backlog = (page.get_by_role("heading", name=name) for name in ("Following", "Backlog"))
+    page.get_by_role("link", name="Tech 3").evaluate("e => scrollBy(0, e.getBoundingClientRect().top - 60)")
+    sync_api.expect(following).to_be_in_viewport(ratio=1)
+    page.get_by_role("link", name="Tech 1").evaluate("e => scrollBy(0, e.getBoundingClientRect().top - 60)")
+    sync_api.expect(backlog).to_be_in_viewport(ratio=1)
+    sync_api.expect(following).not_to_be_in_viewport()
