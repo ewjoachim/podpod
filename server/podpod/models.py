@@ -215,4 +215,6 @@ class EpisodeState(Base):
     status: orm.Mapped[str | None]  # NULL = open
     status_source: orm.Mapped[str | None]
     status_at: orm.Mapped[dt.datetime | None]
+    # The series the user put it in. Empty: in none. NULL: whatever feeds.groups found.
+    own_series: orm.Mapped[str | None] = orm.mapped_column(sa.String(32))
     play_next_at: orm.Mapped[dt.datetime | None]  # when it was asked for; NULL = it wasn't

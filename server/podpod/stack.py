@@ -49,6 +49,18 @@ class StackEpisode:
     left_out: bool = False  # by the show's filters: only plays when picked by hand
 
 
+def series_of(
+    group_key: str | None, part_index: int | None, own_series: str | None
+) -> tuple[str | None, int | None]:
+    """An episode's series and its place there: what the user chose, or else what its title says.
+
+    A series made by hand has no numbers: it plays from the oldest.
+    """
+    if own_series is None:
+        return group_key, part_index
+    return (f"own:{own_series}" if own_series else None), None
+
+
 def side_of(pub_date: dt.datetime, pivot_at: dt.datetime | None) -> Side:
     return "new" if pivot_at is None or pub_date >= pivot_at else "old"
 

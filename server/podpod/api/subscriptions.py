@@ -2,6 +2,7 @@
 
 import collections
 import datetime as dt
+import uuid
 from typing import Annotated, Literal
 
 import fastapi
@@ -62,6 +63,11 @@ class SubscriptionPatch(pydantic.BaseModel):
     filters: filtering.Filters | None = None  # replaces all of them
 
 
+class SeriesPut(pydantic.BaseModel):
+    episode_ids: Annotated[list[str], pydantic.Field(min_length=1, max_length=1000)]
+    together: bool  # False: each on its own, whatever their titles say
+
+
 class Move(pydantic.BaseModel):
     after_id: str | None  # None = move to the top
 
@@ -78,6 +84,7 @@ class EpisodeOut(pydantic.BaseModel):
     link: str | None
     image_url: str | None
     gone_from_feed: bool
+    series: str | None  # the same for all its parts
     part_index: int | None
     part_total: int | None
     side: stack.Side
@@ -98,8 +105,10 @@ async def _out(session: deps.DB, subs: list[models.Subscription]) -> list[Subscr
             models.Episode.duration_s,
             models.Episode.pub_date,
             models.Episode.group_key,
+            models.Episode.part_index,
             models.Episode.is_video,
             models.EpisodeState.status,
+            models.EpisodeState.own_series,
         )
         .join(models.Episode, models.Episode.feed_id == models.Subscription.feed_id)
         .outerjoin(
@@ -112,19 +121,23 @@ async def _out(session: deps.DB, subs: list[models.Subscription]) -> list[Subscr
         .where(models.Subscription.id.in_(pivots))
     )
     rows = list(rows)
-    new = [r for r in rows if stack.side_of(r.pub_date, pivots[r.id]) == "new"]
-    new_series = {(r.id, r.group_key) for r in new if r.group_key}
+    series = [stack.series_of(r.group_key, r.part_index, r.own_series)[0] for r in rows]
+    followed_series = {
+        (r.id, key)
+        for r, key in zip(rows, series, strict=True)
+        if key and stack.side_of(r.pub_date, pivots[r.id]) == "new"
+    }
     unplayed = [
-        r
-        for r in rows
+        (r, key)
+        for r, key in zip(rows, series, strict=True)
         if r.status is None and not r.is_video and not rules[r.id].leave_out(r.title, r.duration_s)
     ]
     episode_counts = collections.Counter(r.id for r in rows)
-    unplayed_counts = collections.Counter(r.id for r in unplayed)
+    unplayed_counts = collections.Counter(r.id for r, _ in unplayed)
     following_counts = collections.Counter(
         r.id
-        for r in unplayed
-        if (r.id, r.group_key) in new_series or stack.side_of(r.pub_date, pivots[r.id]) == "new"
+        for r, key in unplayed
+        if (r.id, key) in followed_series or stack.side_of(r.pub_date, pivots[r.id]) == "new"
     )
     return [
         SubscriptionOut(
@@ -284,6 +297,10 @@ async def list_episodes(
             .where(models.EpisodeState.user_id == user.id, models.Episode.feed_id == sub.feed_id)
         )
     }
+    series = {
+        e.id: stack.series_of(e.group_key, e.part_index, states[e.id].own_series if e.id in states else None)
+        for e in found.values()
+    }
     order = stack.show_order(
         (
             stack.StackEpisode(
@@ -292,13 +309,21 @@ async def list_episodes(
                 pub_date=e.pub_date,
                 feed_index=e.feed_index,
                 itunes_episode=e.itunes_episode,
-                part_index=e.part_index,
-                group_key=e.group_key,
+                group_key=series[e.id][0],
+                part_index=series[e.id][1],
             )
             for e in found.values()
         ),
         sub.pivot_at,
     )
+    own = collections.defaultdict(list)
+    for episode_id, _ in order:
+        key, index = series[episode_id]
+        if key and index is None:
+            own[key].append(episode_id)
+    parts = {e.id: (series[e.id][1], e.part_total if series[e.id][1] else None) for e in found.values()} | {
+        episode_id: (n, len(members)) for members in own.values() for n, episode_id in enumerate(members, 1)
+    }
     rules = filtering.Filters.model_validate_json(sub.filters_json)
     return [
         EpisodeOut(
@@ -313,8 +338,9 @@ async def list_episodes(
             link=e.link,
             image_url=e.image_url,
             gone_from_feed=e.gone_from_feed_at is not None,
-            part_index=e.part_index,
-            part_total=e.part_total,
+            series=series[e.id][0],
+            part_index=parts[e.id][0],
+            part_total=parts[e.id][1],
             side=side,
             left_out=rules.leave_out(e.title, e.duration_s),
             status=episodes.episode_status(states.get(e.id)),
@@ -324,3 +350,34 @@ async def list_episodes(
         )
         for e, side in ((found[episode_id], side) for episode_id, side in order)
     ]
+
+
+@router.put("/{subscription_id}/series", status_code=fastapi.status.HTTP_204_NO_CONTENT)
+async def put_series(
+    subscription_id: str, body: SeriesPut, user: sessions.CurrentUser, session: deps.DB
+) -> None:
+    """Make one series of these episodes, or take them out of theirs."""
+    sub = await _get(session, user, subscription_id)
+    ids = set(body.episode_ids)
+    rows = await session.execute(
+        sa.select(models.Episode.id, models.EpisodeState)
+        .outerjoin(
+            models.EpisodeState,
+            sa.and_(
+                models.EpisodeState.episode_id == models.Episode.id, models.EpisodeState.user_id == user.id
+            ),
+        )
+        .where(models.Episode.feed_id == sub.feed_id, models.Episode.id.in_(ids))
+    )
+    states = {episode_id: state for episode_id, state in rows}
+    if states.keys() != ids:
+        raise fastapi.HTTPException(fastapi.status.HTTP_404_NOT_FOUND, "no such episode")
+    own_series = uuid.uuid4().hex if body.together else ""
+    missing = [
+        models.EpisodeState(user_id=user.id, episode_id=episode_id, position_s=0, listened_s=0)
+        for episode_id, state in states.items()
+        if state is None
+    ]
+    session.add_all(missing)
+    for state in [*filter(None, states.values()), *missing]:
+        state.own_series = own_series

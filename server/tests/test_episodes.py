@@ -218,3 +218,53 @@ async def test_episode_details(me: Listener, web: fakeweb.FakeWeb, make_account)
     assert (details["status"], details["position_s"]) == ("played", 12)
     bob = await make_account()
     assert (await bob.client.get(path)).status_code == 404
+
+
+async def test_series_made_by_hand(me: Listener, make_account) -> None:
+    path = f"/api/subscriptions/{me.a}"
+    await me.client.patch(path, json={"pivot_at": feeds.day(9).isoformat()})
+
+    async def listed() -> list[tuple[str, int | None, int | None]]:
+        episodes = (await me.client.get(f"{path}/episodes")).json()
+        me.items = {e["title"]: e for e in episodes}
+        return [(e["title"], e["part_index"], e["part_total"]) for e in episodes if not e["is_video"]]
+
+    assert await listed() == [("a3", None, None), ("a2", None, None), ("a1", None, None)]
+    ids = [me.items[t]["id"] for t in ("a3", "a1")]
+    made = await me.client.put(f"{path}/series", json={"episode_ids": ids, "together": True})
+    assert made.status_code == 204
+    assert await listed() == [("a1", 1, 2), ("a3", 2, 2), ("a2", None, None)]
+    assert me.items["a1"]["series"] == me.items["a3"]["series"] != me.items["a2"]["series"]
+    assert [t for t in await me.stack() if t[0] == "a"] == ["a1", "a3", "a2"]
+
+    pivot = {"pivot_at": feeds.day(3).isoformat()}
+    assert (await me.client.patch(path, json=pivot)).json()["following_count"] == 2
+
+    await me.client.put(f"{path}/series", json={"episode_ids": ids, "together": False})
+    assert await listed() == [("a3", None, None), ("a2", None, None), ("a1", None, None)]
+
+    bob = await make_account()
+    body = {"episode_ids": ids, "together": True}
+    assert (await bob.client.put(f"{path}/series", json=body)).status_code == 404
+    assert (await me.client.put(f"/api/subscriptions/{me.b}/series", json=body)).status_code == 404
+
+
+async def test_a_series_found_by_its_titles_can_be_split(me: Listener, web: fakeweb.FakeWeb) -> None:
+    items = [
+        feeds.item(t, guid=t, date=feeds.day(n), url=f"http://cdn.test/c{n}.mp3")
+        for t, n in (("Rome 2/2", 3), ("Oslo", 2), ("Rome 1/2", 1))
+    ]
+    web.add("http://c.test/feed.xml", feeds.rss(*items))
+    subscription_id = await me.subscribe("c")
+    path = f"/api/subscriptions/{subscription_id}"
+    episodes = (await me.client.get(f"{path}/episodes")).json()
+    assert [e["title"] for e in episodes] == ["Rome 1/2", "Rome 2/2", "Oslo"]
+    ids = [e["id"] for e in episodes if e["series"]]
+    await me.client.put(f"{path}/series", json={"episode_ids": ids, "together": False})
+    await me.client.post(f"{path}/refresh")
+    episodes = (await me.client.get(f"{path}/episodes")).json()
+    assert [(e["title"], e["part_index"]) for e in episodes] == [
+        ("Rome 1/2", None),
+        ("Oslo", None),
+        ("Rome 2/2", None),
+    ]

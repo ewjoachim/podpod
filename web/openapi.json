@@ -376,6 +376,17 @@
             "title": "Pub Date",
             "type": "string"
           },
+          "series": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series"
+          },
           "side": {
             "enum": [
               "new",
@@ -410,6 +421,7 @@
           "link",
           "image_url",
           "gone_from_feed",
+          "series",
           "part_index",
           "part_total",
           "side",
@@ -1013,6 +1025,29 @@
           "feed_url"
         ],
         "title": "SearchResult",
+        "type": "object"
+      },
+      "SeriesPut": {
+        "properties": {
+          "episode_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Episode Ids",
+            "type": "array"
+          },
+          "together": {
+            "title": "Together",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "episode_ids",
+          "together"
+        ],
+        "title": "SeriesPut",
         "type": "object"
       },
       "StackItem": {
@@ -2360,6 +2395,52 @@
           }
         },
         "summary": "Refresh Subscription",
+        "tags": [
+          "subscriptions"
+        ]
+      }
+    },
+    "/api/subscriptions/{subscription_id}/series": {
+      "put": {
+        "description": "Make one series of these episodes, or take them out of theirs.",
+        "operationId": "put_series_api_subscriptions__subscription_id__series_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "subscription_id",
+            "required": true,
+            "schema": {
+              "title": "Subscription Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeriesPut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Series",
         "tags": [
           "subscriptions"
         ]
