@@ -1,4 +1,4 @@
-"""The real app, with a signed-in user and three fake podcasts to subscribe to."""
+"""The real app, with a signed-in user and three fake podcasts to subscribe to, plus one with a series."""
 
 import contextlib
 import datetime as dt
@@ -12,6 +12,9 @@ from podpod.net import guard
 from tests import fakeweb, feeds
 
 SHOWS = ("tech", "story", "science")
+TITLES = {show: [f"{show.title()} {n}" for n in (1, 2, 3, 4)] for show in SHOWS} | {
+    "history": ["Rome 1/2", "Oslo", "Rome 2/2", "Paris"]
+}
 EPISODE_S = 50
 SESSION_TOKEN = "browser-tests"
 
@@ -28,17 +31,17 @@ def _silence(seconds: int) -> bytes:
 
 def _add_podcasts(web: fakeweb.FakeWeb) -> None:
     sound, now = _silence(EPISODE_S), dt.datetime.now(dt.UTC)
-    for show in SHOWS:
+    for show, titles in TITLES.items():
         episodes = [
             feeds.item(
-                f"{show.title()} {n}",
+                title,
                 guid=f"{show}{n}",
                 date=now - dt.timedelta(days=100 - n),
                 url=f"http://cdn.test/{show}{n}.wav",
                 mime="audio/wav",
                 duration=str(EPISODE_S),
             )
-            for n in (4, 3, 2, 1)
+            for n, title in reversed(list(enumerate(titles, 1)))
         ]
         web.add(f"http://{show}.test/feed.xml", feeds.rss(*episodes, title=show.title()))
         for n in (1, 2, 3, 4):

@@ -37,6 +37,24 @@ def test_following_from_an_episode(podcast: sync_api.Page) -> None:
     sync_api.expect(part(page, "Backlog")).to_have_text(["Tech 1"])
 
 
+def test_series_stay_together(page: sync_api.Page) -> None:
+    page.goto("/subscriptions")
+    headers = {"Origin": page.url.removesuffix("/subscriptions")}
+    page.request.post("/api/subscriptions", data={"url": "http://history.test/feed.xml"}, headers=headers)
+    page.reload()
+    page.get_by_role("link", name="History").click()
+    sync_api.expect(page.get_by_text("New episodes will appear here")).to_be_visible()
+    sync_api.expect(part(page, "Backlog")).to_have_text(["Paris", "Rome 1/2", "Rome 2/2", "Oslo"])
+    sync_api.expect(page.locator(".pill")).to_have_text(["1/2", "2/2"])
+    listening.choose(page, "Rome 1/2", "Mark several as played")
+    page.get_by_role("button", name="All newer").click()
+    sync_api.expect(page.locator(".pill")).to_have_text(["Played", "Played", "2/2"])
+    listening.choose(page, "Rome 2/2", "Mark several as played")
+    page.get_by_role("button", name="All older").click()
+    sync_api.expect(page.locator(".pill")).to_have_text(["Played"] * 4)
+    sync_api.expect(page.get_by_text("0 to play")).to_have_count(2)
+
+
 @pytest.mark.parametrize(
     ("first", "last", "left"),
     [
