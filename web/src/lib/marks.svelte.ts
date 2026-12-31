@@ -18,15 +18,16 @@ export async function markPlayed({ episode_id, title }: Marked): Promise<void> {
   await refresh();
 }
 
-/** The menu entry that puts an episode after the one playing, or takes that back. */
-export function playNextAction(item: Omit<StackItem, 'section'>): Action {
+/** The menu entry that puts an episode after the one playing, or takes that back. A played one is put back first. */
+export function playNextAction(item: Omit<StackItem, 'section'>, played = false): { label: string; run: () => Promise<void> } {
   const { episode_id } = item;
   const asked = stack.items.some((i) => i.episode_id === episode_id && i.section === 'next');
   return {
     label: asked ? "Actually don't play next" : 'Play next',
     async run() {
       if (!asked) playNext({ ...item, section: 'next' }, player.episode?.episode_id);
-      await record(episode_id, { play_next: !asked });
+      if (last.played?.episode_id === episode_id) last.played = null;
+      await record(episode_id, { play_next: !asked, ...(played && { status: 'open' as const }) });
       await refresh();
     },
   };

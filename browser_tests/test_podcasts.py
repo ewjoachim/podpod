@@ -87,7 +87,7 @@ def test_putting_a_played_episode_back(podcast: sync_api.Page) -> None:
     listening.choose(page, "Tech 2", "Mark as played")
     sync_api.expect(pill).to_be_visible()
     listening.wait_for_stack(page, lambda stack: "Tech 2" not in stack)
-    page.get_by_text("Tech 2", exact=True).click()
+    page.get_by_role("button", name="More: Tech 2").click()
     sync_api.expect(page.get_by_role("menu")).to_have_css("opacity", "1")
     page.keyboard.press("Escape")
     listening.choose(page, "Tech 2", "Put back")
@@ -107,6 +107,15 @@ def test_marking_several_while_the_list_reloads(podcast: sync_api.Page) -> None:
     sync_api.expect(page.get_by_text("Played", exact=True)).to_have_count(1)
     page.get_by_role("button", name="All older").click()
     sync_api.expect(page.get_by_text("3 episodes marked as played")).to_be_visible()
+
+
+def test_playing_a_played_episode_next(podcast: sync_api.Page) -> None:
+    page = podcast
+    listening.choose(page, "Tech 3", "Mark as played")
+    listening.wait_for_stack(page, lambda stack: "Tech 3" not in stack)
+    listening.choose(page, "Tech 3", "Play next")
+    listening.wait_for_stack(page, lambda stack: stack.get("Tech 3", {}).get("section") == "next")
+    sync_api.expect(page.get_by_text("Played", exact=True)).to_have_count(0)
 
 
 def test_marking_several_can_be_cancelled(podcast: sync_api.Page) -> None:
@@ -152,8 +161,7 @@ def test_filtering_episodes_out(podcast: sync_api.Page) -> None:
 
 def test_episode_page(page: sync_api.Page) -> None:
     page.goto("/")
-    listening.choose(page, "Tech 3", "Details")
-    sync_api.expect(page.get_by_role("heading", name="Tech 3")).to_be_visible()
+    listening.open_page(page, "Tech 3")
     link = page.get_by_role("link", name="episode", exact=True)
     sync_api.expect(link).to_have_attribute("href", "http://notes.test/")
     page.get_by_role("main").get_by_role("button", name="Play next").click()

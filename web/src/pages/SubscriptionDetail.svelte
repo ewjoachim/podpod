@@ -85,10 +85,12 @@
       ep.id === following.at(-1)?.id
         ? []
         : [{ label: 'Follow from here', run: () => patch({ pivot_at: ep.pub_date }).then(refresh) }];
-    if (ep.status !== 'open') return [playNow, ...follow, { label: 'Put back', run: () => reopen(ep.id).then(load) }, goToDetails(episode)];
+    const { label, run } = playNextAction(episode, ep.status !== 'open');
+    const playNext = ep.is_video || sub!.paused ? [] : [{ label, run: () => run().then(load) }];
+    if (ep.status !== 'open') return [playNow, ...playNext, ...follow, { label: 'Put back', run: () => reopen(ep.id).then(load) }, goToDetails(episode)];
     return [
       playNow,
-      ...(ep.is_video || sub!.paused ? [] : [playNextAction(episode)]),
+      ...playNext,
       ...follow,
       { label: 'Mark several as played', run: () => markFrom(ep) },
       { label: 'Mark as played', run: () => markPlayed(episode).then(load) },

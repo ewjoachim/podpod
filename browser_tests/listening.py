@@ -14,9 +14,7 @@ def titles(page: sync_api.Page) -> sync_api.Locator:
 
 def choose(page: sync_api.Page, title: str, action: str) -> None:
     """Pick an action in an episode's menu."""
-    page.locator("ul.episodes li").filter(has=page.get_by_text(title, exact=True)).get_by_role(
-        "button"
-    ).click()
+    page.locator("ul.episodes").get_by_role("button", name=f"More: {title}", exact=True).click()
     page.get_by_role("menuitem", name=action, exact=True).click()
 
 
@@ -65,3 +63,8 @@ def expect_order(page: sync_api.Page, *expected: str) -> None:
     """The first episodes in the list."""
     for i, title in enumerate(expected):
         sync_api.expect(titles(page).nth(i)).to_contain_text(re.compile(rf"{title}\b"))
+
+
+def open_page(page: sync_api.Page, title: str) -> None:
+    page.locator("ul.episodes").get_by_role("link", name=title).click()
+    sync_api.expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()

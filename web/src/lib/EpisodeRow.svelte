@@ -2,13 +2,14 @@
   import Artwork from './Artwork.svelte';
   import { downloads } from './downloads.svelte';
   import Icon from './Icon.svelte';
+  import Link from './Link.svelte';
   import MenuButton, { type Action } from './MenuButton.svelte';
   import { player, type Playable } from './player.svelte';
 
   type Props = {
     episode: Playable;
     actions: Action[];
-    /** Tapping the episode does this, instead of opening the menu. */
+    /** Tapping the episode does this, instead of opening its page. */
     onpick?: () => unknown;
     picked?: boolean;
     hue: string;
@@ -33,10 +34,8 @@
   {#if onpick}
     <button class="episode" onclick={onpick}>{@render about()}</button>
   {:else}
-    <MenuButton class="episode" {actions}>
-      {@render about()}
-      <span class="muted"><Icon name="more" size={20} /></span>
-    </MenuButton>
+    <Link href="/episodes/{episode.episode_id}" class="episode">{@render about()}</Link>
+    <MenuButton class="icon muted" label="More: {episode.title}" {actions}><Icon name="more" size={20} /></MenuButton>
   {/if}
 </li>
 

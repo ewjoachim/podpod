@@ -12,7 +12,7 @@
   let error: string | null = $state(null);
 
   let loaded = $derived(player.episode?.episode_id === id);
-  let playNext = $derived(episode && playNextAction(episode));
+  let playNext = $derived(episode && playNextAction(episode, episode.status !== 'open'));
 
   async function load(): Promise<void> {
     try {
@@ -57,10 +57,12 @@
       <button class="primary" onclick={() => (loaded ? toggle() : play(episode!))}>
         {loaded && player.playing ? 'Pause' : 'Play'}
       </button>
+      {#if !episode.is_video && !episode.paused && !loaded}
+        <button onclick={() => playNext.run().then(load)}>{playNext.label}</button>
+      {/if}
       {#if episode.status !== 'open'}
         <button onclick={() => reopen(id).then(load)}>Put back</button>
       {:else}
-        {#if !episode.is_video && !episode.paused && !loaded}<button onclick={playNext.run}>{playNext.label}</button>{/if}
         <button onclick={() => markPlayed(episode!).then(load)}>Mark as played</button>
       {/if}
     </div>
