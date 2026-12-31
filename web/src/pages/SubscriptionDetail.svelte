@@ -152,20 +152,22 @@
 
 {#snippet part(title: string, about: string, list: Episode[], side: 'new' | 'old')}
   {const count = $derived(list.filter((ep) => waiting.includes(ep)).length)}
-  <div class="row heading">
-    <h2 class="grow">{title}</h2>
-    <span class="muted small">{m.to_play({ count })}</span>
-    {#if count && list.length > 1}
-      {const label = $derived(oldestFirst[side] ? m.newest_first() : m.oldest_first())}
-      <button class="icon order" aria-label={label} title={label} onclick={() => (oldestFirst[side] = !oldestFirst[side])}>
-        <Icon name={oldestFirst[side] ? 'up' : 'down'} size={18} />
-      </button>
-    {/if}
-  </div>
-  <p class="muted small about">{about}</p>
-  <ul class="line episodes">
-    {#each list as ep, i (ep.id)}{@render row(ep, i === 0, i === list.length - 1)}{/each}
-  </ul>
+  <section class="part">
+    <div class="row heading">
+      <h2 class="grow">{title}</h2>
+      <span class="muted small">{m.to_play({ count })}</span>
+      {#if count && list.length > 1}
+        {const label = $derived(oldestFirst[side] ? m.newest_first() : m.oldest_first())}
+        <button class="icon order" aria-label={label} title={label} onclick={() => (oldestFirst[side] = !oldestFirst[side])}>
+          <Icon name={oldestFirst[side] ? 'up' : 'down'} size={18} />
+        </button>
+      {/if}
+    </div>
+    <p class="muted small about">{about}</p>
+    <ul class="line episodes">
+      {#each list as ep, i (ep.id)}{@render row(ep, i === 0, i === list.length - 1)}{/each}
+    </ul>
+  </section>
 {/snippet}
 
 {#snippet row(ep: Episode, first: boolean, last: boolean)}
