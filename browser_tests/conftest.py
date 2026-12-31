@@ -40,6 +40,7 @@ class Server:
 
     def start(self) -> None:
         command = ["granian", "--interface", "asgi", "--factory", "--port", str(self.port)]
+        command += ["--workers-kill-timeout", "5"]
         self.process = subprocess.Popen([*command, "browser_tests.fakeapp:create_app"], env=self.env)
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
