@@ -68,7 +68,8 @@
   /** Everything on the page between `end` and this episode, except the one playing. */
   function markTo(other: Episode): Promise<void> {
     const listed = [...following, ...backlog];
-    const ends = [listed.indexOf(end!), listed.indexOf(other)];
+    // By id: the list may have been loaded again since the first tap.
+    const ends = [end!, other].map(({ id }) => listed.findIndex((ep) => ep.id === id));
     end = null;
     const ids = listed
       .slice(Math.min(...ends), Math.max(...ends) + 1)
@@ -84,10 +85,12 @@
       ep.id === following.at(-1)?.id
         ? []
         : [{ label: 'Follow from here', run: () => patch({ pivot_at: ep.pub_date }).then(refresh) }];
-    if (ep.status !== 'open') return [playNow, ...follow, { label: 'Put back', run: () => reopen(ep.id).then(load) }, goToDetails(episode)];
+    const { label, run } = playNextAction(episode, ep.status !== 'open');
+    const playNext = ep.is_video || sub!.paused ? [] : [{ label, run: () => run().then(load) }];
+    if (ep.status !== 'open') return [playNow, ...playNext, ...follow, { label: 'Put back', run: () => reopen(ep.id).then(load) }, goToDetails(episode)];
     return [
       playNow,
-      ...(ep.is_video || sub!.paused ? [] : [playNextAction(episode)]),
+      ...playNext,
       ...follow,
       { label: 'Mark several as played', run: () => markFrom(ep) },
       { label: 'Mark as played', run: () => markPlayed(episode).then(load) },

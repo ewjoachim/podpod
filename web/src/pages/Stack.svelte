@@ -109,7 +109,8 @@
           actions={actions(item)}
           hue={hue(item.subscription_id)}
           time={duration(startsIn)}
-          note={[item.show_title, progress(item)].filter(Boolean).join(' · ')}
+          artwork={item.artwork_url}
+          above={[progress(item), item.show_title].filter(Boolean).join(' · ')}
           first={i === 0}
           last={i === backlog.length - 1}
         />

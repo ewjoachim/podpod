@@ -4,6 +4,7 @@
   import { downloads } from './downloads.svelte';
   import Icon from './Icon.svelte';
   import { goToDetails, goToPodcast, markPlayed } from './marks.svelte';
+  import Link from './Link.svelte';
   import MenuButton from './MenuButton.svelte';
   import { image, left, play, player, seekTo, skip, toggle, type Playable } from './player.svelte';
 
@@ -29,7 +30,7 @@
         {episode.show_title}
         {#if downloads.has(episode.episode_id)}<Icon name="saved" size={14} label="On this device" />{/if}
       </span>
-      <strong class="title">{episode.title}</strong>
+      <Link href="/episodes/{episode.episode_id}" class="title">{episode.title}</Link>
     </span>
     <MenuButton class="icon muted" label="More" {actions}>
       <Icon name="more" />
