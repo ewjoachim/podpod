@@ -1,7 +1,7 @@
 import { m } from '../paraglide/messages.js';
 import type { StackItem } from './api';
 import type { Action } from './MenuButton.svelte';
-import { player, refresh, stop } from './player.svelte';
+import { moveOn, player, refresh } from './player.svelte';
 import { navigate } from './router.svelte';
 import { record } from './outbox';
 import { drop, playNext, stack } from './stack.svelte';
@@ -12,15 +12,15 @@ type Marked = { episode_id: string; title: string };
 export const last = $state({ played: null as Marked | null });
 
 export async function markPlayed({ episode_id, title }: Marked): Promise<void> {
-  if (player.episode?.episode_id === episode_id) stop();
+  if (player.episode?.episode_id === episode_id) moveOn();
   last.played = { episode_id, title };
   drop(episode_id);
   await record(episode_id, { status: 'played' });
   await refresh();
 }
 
-/** The menu entry that puts an episode after the one playing, or takes that back. A played one is put back first. */
-export function playNextAction(item: Omit<StackItem, 'section'>, played = false): { label: string; run: () => Promise<void> } {
+/** The menu entry that puts an episode after the one playing, or takes that back. A played one is also put back. */
+export function playNextAction(item: Omit<StackItem, 'section'>): { label: string; run: () => Promise<void> } {
   const { episode_id } = item;
   const asked = stack.items.some((i) => i.episode_id === episode_id && i.section === 'next');
   return {
@@ -28,7 +28,7 @@ export function playNextAction(item: Omit<StackItem, 'section'>, played = false)
     async run() {
       if (!asked) playNext({ ...item, section: 'next' }, player.episode?.episode_id);
       if (last.played?.episode_id === episode_id) last.played = null;
-      await record(episode_id, { play_next: !asked, ...(played && { status: 'open' as const }) });
+      await record(episode_id, asked ? { play_next: false } : { play_next: true, status: 'open' });
       await refresh();
     },
   };

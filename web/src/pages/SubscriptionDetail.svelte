@@ -107,7 +107,7 @@
       ep.id === toFollow[0]?.id
         ? []
         : [{ label: m.follow_from_here(), run: () => patch({ pivot_at: ep.pub_date }).then(refresh) }];
-    const { label, run } = playNextAction(episode, ep.status !== 'open');
+    const { label, run } = playNextAction(episode);
     const playNext = ep.is_video || sub!.paused ? [] : [{ label, run: () => run().then(load) }];
     const series = [
       ...(ep.is_video || ep.left_out ? [] : [{ label: m.make_series(), run: () => choose(ep, 'series') }]),

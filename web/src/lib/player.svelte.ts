@@ -220,15 +220,27 @@ audio.addEventListener('pause', () => {
 
 audio.addEventListener('ended', advance);
 
+/** Leave the current episode, and start the next one if it was playing. */
+export function moveOn(): void {
+  if (audio.paused) return stop();
+  leave();
+  startNext();
+}
+
 function advance(): void {
   const done = player.episode;
   if (!done) return;
+  void record(done.episode_id, { status: 'completed', listened_s: listened });
+  startNext();
+  drop(done.episode_id);
+  void refresh();
+}
+
+function startNext(): void {
   // Start the next one before anything asynchronous, or iOS may refuse to while locked.
   const next = stack.items.find(
-    (i) => i.episode_id !== done.episode_id && (navigator.onLine || downloads.has(i.episode_id)),
+    (i) => i.episode_id !== player.episode?.episode_id && (navigator.onLine || downloads.has(i.episode_id)),
   );
-  drop(done.episode_id);
-  void record(done.episode_id, { status: 'completed', listened_s: listened });
   if (next) {
     load(next);
     resume();
@@ -236,7 +248,6 @@ function advance(): void {
     audio.pause();
     player.episode = null;
   }
-  void refresh();
 }
 
 audio.addEventListener('error', () => {

@@ -13,7 +13,7 @@
   let error: string | null = $state(null);
 
   let loaded = $derived(player.episode?.episode_id === id);
-  let playNext = $derived(episode && playNextAction(episode, episode.status !== 'open'));
+  let playNext = $derived(episode && playNextAction(episode));
 
   async function load(): Promise<void> {
     try {
