@@ -4,7 +4,7 @@
   import Artwork from '../lib/Artwork.svelte';
   import Icon from '../lib/Icon.svelte';
   import Link from '../lib/Link.svelte';
-  import { creatorPath } from '../lib/podcasts';
+  import { categoryName, creatorPath } from '../lib/podcasts';
   import { back, navigate } from '../lib/router.svelte';
 
   let { url, name }: { url: string; name: string } = $props();
@@ -55,6 +55,9 @@
         {/if}
         {#if podcast.link}
           <p class="small"><a class="link" href={podcast.link} target="_blank" rel="noopener noreferrer">{m.website()}</a></p>
+        {/if}
+        {#if podcast.categories.length}
+          <p class="muted small">{podcast.categories.map(categoryName).join(' · ')}</p>
         {/if}
       </div>
     </header>

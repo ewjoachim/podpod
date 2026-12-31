@@ -7,10 +7,12 @@ It's synchronous and CPU-bound: call it through ``anyio.to_thread``.
 import calendar
 import dataclasses
 import datetime as dt
+import email.utils
 import hashlib
 import html
 import re
 import urllib.parse
+import xml.etree.ElementTree as ET  # ruff: ignore[suspicious-xml-etree-import]
 from typing import Any
 
 import feedparser
@@ -21,8 +23,7 @@ AUDIO_EXTENSIONS = (".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".wav", ".f
 MAX_DURATION_S = 7 * 86400
 MAX_DB_INT = 2**63 - 1
 _SPACES = re.compile(r"\s+")
-# The contact at the hosting company, that feedparser would take for the author.
-_OWNER = re.compile(rb"<itunes:owner>.*?</itunes:owner>", re.DOTALL)
+_ITUNES = "{http://www.itunes.com/dtds/podcast-1.0.dtd}"
 
 
 class FeedParseError(Exception):
@@ -56,6 +57,7 @@ class ParsedFeed:
     artwork_url: str | None
     link: str | None
     description: str | None
+    categories: list[str] = dataclasses.field(default_factory=list)
     episodes: list[ParsedEpisode] = dataclasses.field(default_factory=list)
 
 
@@ -155,13 +157,42 @@ def _description(entry: Any) -> str | None:
     return max(filter(None, map(_text, texts)), key=len, default=None)
 
 
-def _author(meta: Any) -> str | None:
-    """Without the email that feedparser may add to the name."""
-    return _plain((meta.get("author_detail") or {}).get("name")) or _plain(meta.get("author"))
+def _channel(body: bytes) -> ET.Element | None:
+    """None if the XML is broken, or if it's another kind of feed. feedparser still reads those."""
+    try:
+        # expat refuses entity bombs, and doesn't open external entities.
+        root = ET.fromstring(body.strip())  # ruff: ignore[suspicious-xml-element-tree-usage]
+    except ET.ParseError, ValueError, LookupError:
+        return None
+    return root.find("channel")
+
+
+def _itunes(parent: ET.Element, name: str) -> list[ET.Element]:
+    return [child for child in parent if child.tag.lower() == _ITUNES + name]
+
+
+def _author(channel: ET.Element) -> str | None:
+    """feedparser would give the owner: often the contact at the hosting company."""
+    names = [element.text for element in _itunes(channel, "author")]
+    names.append(email.utils.parseaddr(channel.findtext("managingEditor", ""))[0])
+    return next(filter(None, map(_plain, names)), None)
+
+
+def _categories(channel: ET.Element) -> list[str]:
+    """Apple's categories, the most precise ones only."""
+    groups = [(group, _itunes(group, "category")) for group in _itunes(channel, "category")]
+    parents = {group.get("text") for group, children in groups if children}
+    names = [
+        _plain(category.get("text"))
+        for group, children in groups
+        for category in children or [group]
+        if category.get("text") not in parents
+    ]
+    return list(dict.fromkeys(filter(None, names)))
 
 
 def parse_feed(body: bytes) -> ParsedFeed:
-    parsed = feedparser.parse(_OWNER.sub(b"", body), resolve_relative_uris=False, sanitize_html=True)
+    parsed = feedparser.parse(body, resolve_relative_uris=False, sanitize_html=True)
     meta = parsed.get("feed", {})
     # feedparser reads anything XML-ish; `version` is empty unless it recognised a feed format.
     if not parsed.get("version"):
@@ -169,6 +200,7 @@ def parse_feed(body: bytes) -> ParsedFeed:
         msg = f"not a feed ({reason})" if reason else "not a feed"
         raise FeedParseError(msg)
 
+    channel = _channel(body)
     image = meta.get("image") or {}
     episodes: list[ParsedEpisode] = []
     seen: set[str] = set()
@@ -206,9 +238,10 @@ def parse_feed(body: bytes) -> ParsedFeed:
 
     return ParsedFeed(
         title=_plain(meta.get("title")),
-        author=_author(meta),
+        author=_plain(meta.get("author")) if channel is None else _author(channel),
         artwork_url=_text(image.get("href")) or _text(image.get("url")),
         link=_text(meta.get("link")),
         description=_text(meta.get("summary") or meta.get("subtitle")),
+        categories=[] if channel is None else _categories(channel),
         episodes=episodes,
     )

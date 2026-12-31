@@ -155,3 +155,28 @@ def test_episode_image_and_longest_description() -> None:
 def test_author_is_not_the_owner(tags: str, author: str, owner: str) -> None:
     feed = feeds.rss(tags, owner).replace("<itunes:author>Someone</itunes:author>", "")
     assert parse.parse_feed(feed.encode()).author == author
+
+
+@pytest.mark.parametrize(
+    ("tags", "categories"),
+    [
+        ("", []),
+        ("<itunes:keywords>jazz,rock</itunes:keywords><category>Songs</category>", []),
+        ("<itunes:category text='Society &amp; Culture' />", ["Society & Culture"]),
+        ('<itunes:category text="Arts"></itunes:category><itunes:category text="News"/>', ["Arts", "News"]),
+        (
+            """<itunes:category text="Music">
+            <itunes:category text="Music History"/>
+            </itunes:category>
+            <itunes:category text="Music"><itunes:category text="Music Interviews"/></itunes:category>
+            <itunes:category text="Music"/>""",
+            ["Music History", "Music Interviews"],
+        ),
+        (
+            feeds.item("Ep", extra='<itunes:category text="Ignored"/>') + '<itunes:category text="News"/>',
+            ["News"],
+        ),
+    ],
+)
+def test_categories(tags: str, categories: list[str]) -> None:
+    assert parse.parse_feed(feeds.rss(tags).encode()).categories == categories

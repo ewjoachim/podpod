@@ -8,7 +8,7 @@ import sqlalchemy as sa
 
 from podpod import db, models
 from podpod.auth import sessions
-from podpod.feeds import notes, parse, refresh
+from podpod.feeds import categories, notes, parse, refresh
 
 router = fastapi.APIRouter(prefix="/api/podcasts", tags=["podcasts"])
 
@@ -21,6 +21,11 @@ class LatestEpisode(pydantic.BaseModel):
     duration_s: int | None
 
 
+class CategoryOut(pydantic.BaseModel):
+    name: str
+    french: str | None = None
+
+
 class PodcastOut(pydantic.BaseModel):
     feed_url: str
     title: str | None
@@ -28,6 +33,7 @@ class PodcastOut(pydantic.BaseModel):
     artwork_url: str | None
     link: str | None
     description_html: str | None
+    categories: list[CategoryOut]
     latest: list[LatestEpisode]
     # Set when the user follows it.
     subscription_id: str | None
@@ -46,6 +52,7 @@ def _to_out(
         artwork_url=feed.artwork_url,
         link=feed.link if (feed.link or "").startswith(("http://", "https://")) else None,
         description_html=notes.to_html(feed.description) if feed.description else None,
+        categories=[CategoryOut(name=name) for name in feed.categories or []],
         latest=[LatestEpisode.model_validate(ep, from_attributes=True) for ep in latest],
         subscription_id=subscription_id,
     )
@@ -58,6 +65,15 @@ def _newest(episodes: list[parse.ParsedEpisode]) -> list[parse.ParsedEpisode]:
 
 @router.get("")
 async def get_podcast(url: str, user: sessions.CurrentUser, request: fastapi.Request) -> PodcastOut:
+    podcast = await _find(url, user, request)
+    french = await categories.french_names(
+        request.app.state.sessionmaker, request.app.state.http, [c.name for c in podcast.categories]
+    )
+    translated = [CategoryOut(name=c.name, french=french.get(c.name)) for c in podcast.categories]
+    return podcast.model_copy(update={"categories": translated})
+
+
+async def _find(url: str, user: models.User, request: fastapi.Request) -> PodcastOut:
     """Opens the feed when nobody follows it yet, but doesn't store it."""
     maker = request.app.state.sessionmaker
 

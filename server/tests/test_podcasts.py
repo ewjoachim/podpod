@@ -18,9 +18,12 @@ async def test_details(app: fastapi.FastAPI, make_account, web: fakeweb.FakeWeb)
         feeds.item(f"Ep {n}", guid=f"g{n}", date=feeds.day(n), url=f"http://cdn.test/{n}.mp3")
         for n in range(1, 8)
     ]
-    about = "<description>All about it</description>"
+    about = """<description>All about it</description><itunes:category text="Music">
+        <itunes:category text="Music History"/></itunes:category>"""
     web.add(FEED, feeds.rss(about, *episodes))
     web.add("http://show.test/", PAGE)
+    async with db.session_scope(app.state.sessionmaker) as session:
+        session.add(models.Category(name="Music History", french="Histoire de la musique"))
     me, other = await make_account(), await make_account()
 
     async def details(account, url: str = FEED) -> dict:
@@ -33,6 +36,7 @@ async def test_details(app: fastapi.FastAPI, make_account, web: fakeweb.FakeWeb)
     assert before["description_html"] == "All about it" and before["link"] == "https://show.test/"
     assert [ep["title"] for ep in before["latest"]] == ["Ep 7", "Ep 6", "Ep 5", "Ep 4", "Ep 3"]
     assert before["subscription_id"] is None
+    assert before["categories"] == [{"name": "Music History", "french": "Histoire de la musique"}]
     async with db.session_scope(app.state.sessionmaker) as session:
         assert await session.scalar(sa.select(sa.func.count()).select_from(models.Feed)) == 0
 
