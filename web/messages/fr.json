@@ -180,5 +180,7 @@
   "error_address": "Cette adresse n’est pas valable.",
   "error_fetch": "Impossible d’ouvrir le flux : {reason}",
   "error_not_feed": "Cette adresse n’est pas celle d’un podcast.",
-  "show_more": "Voir plus"
+  "show_more": "Voir plus",
+  "reorder": "Réordonner",
+  "done": "Terminé"
 }

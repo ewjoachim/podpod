@@ -74,3 +74,21 @@ def test_order_goes_back_when_it_cannot_be_saved(page: sync_api.Page, shows: syn
     page.keyboard.press("ArrowDown")
     sync_api.expect(page.get_by_text("No connection.")).to_be_visible()
     sync_api.expect(shows.locator(".show-name")).to_have_text(before)
+
+
+@pytest.mark.browser_context_args(is_mobile=True, has_touch=True)
+def test_reordering_on_a_phone(page: sync_api.Page, shows: sync_api.Locator) -> None:
+    handle = shows.first.get_by_label("Move Tech")
+    sync_api.expect(handle).to_be_hidden()
+    page.get_by_role("button", name="Reorder").tap()
+    sync_api.expect(handle).to_be_visible()
+    page.get_by_role("button", name="Done").tap()
+    sync_api.expect(handle).to_be_hidden()
+
+
+def test_handles_show_under_the_mouse(page: sync_api.Page, shows: sync_api.Locator) -> None:
+    handle = shows.first.get_by_label("Move Tech")
+    sync_api.expect(page.get_by_role("button", name="Reorder")).to_have_count(0)
+    sync_api.expect(handle).to_have_css("opacity", "0")
+    shows.first.hover()
+    sync_api.expect(handle).to_have_css("opacity", "1")

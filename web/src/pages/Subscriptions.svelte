@@ -18,6 +18,8 @@
   let subs: Subscription[] = $state([]);
   let saved: Subscription[] = [];
   let error: string | null = $state(null);
+  /** On a touch screen. With a mouse, the handles show under it. */
+  let reordering = $state(false);
 
   async function load(): Promise<void> {
     const { data, error: e } = await api.GET('/api/subscriptions');
@@ -61,9 +63,12 @@
   {#if error}<p class="notice error">{error}</p>{/if}
 
   {#if subs.length}
-    <h2 class="order-title">{m.your_order()}</h2>
+    <div class="row heading">
+      <h2 class="grow">{m.your_order()}</h2>
+      <button class="link touch-only" onclick={() => (reordering = !reordering)}>{reordering ? m.done() : m.reorder()}</button>
+    </div>
     <ol
-      class="shows"
+      class={['shows', { reordering }]}
       aria-label={m.your_order()}
       {@attach fromAction(dragHandleZone<Subscription>, () => ({ items: subs, flipDurationMs: FLIP_MS, dropTargetStyle: {} }))}
       onconsider={drag}
