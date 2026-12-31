@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import { podcastPath } from './podcasts';
   import { navigate } from './router.svelte';
 
   let { value = '' }: { value?: string } = $props();
@@ -7,7 +8,8 @@
   function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }): void {
     event.preventDefault();
     const query = String(new FormData(event.currentTarget).get('q')).trim();
-    navigate(`/subscriptions/add?q=${encodeURIComponent(query)}`);
+    const isAddress = /^\S+[.:/]\S+$/.test(query);
+    navigate(isAddress ? podcastPath(query, '') : `/subscriptions/add?q=${encodeURIComponent(query)}`);
   }
 </script>
 

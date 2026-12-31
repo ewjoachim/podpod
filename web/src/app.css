@@ -153,6 +153,8 @@ h3 a { display: flex; align-items: center; gap: 10px; min-height: 34px; color: i
 .order { display: block; margin-left: auto; }
 
 .back { margin-left: -12px; }
+header.show h1 a { color: inherit; font-weight: inherit; }
+.latest li { padding: 9px 0; border-bottom: 1px solid var(--line); }
 .episode-header { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-bottom: 16px; }
 .episode-header > div { flex: 1 1 240px; }
 .episode-header h1 { font-size: 1.45rem; margin-bottom: 4px; overflow-wrap: break-word; }
@@ -269,5 +271,5 @@ section form.row { flex-wrap: wrap; }
   }
   :is(.line li, li.show):hover { border-radius: 10px; }
   .line .icon { margin-right: 0; }
-  :is(.link, .links a, .notes a, h3 a, a.title):hover { text-decoration: underline; }
+  :is(.link, .links a, .notes a, h3 a, h1 a, a.title):hover { text-decoration: underline; }
 }

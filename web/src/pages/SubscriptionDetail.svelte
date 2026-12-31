@@ -10,6 +10,7 @@
   import type { Action } from '../lib/MenuButton.svelte';
   import { recordAll } from '../lib/outbox';
   import { fromEpisode, play, player, refresh } from '../lib/player.svelte';
+  import { podcastPath } from '../lib/podcasts';
   import { restoreScroll } from '../lib/router.svelte';
   import { extraWide } from '../lib/screen';
   import SubscriptionSettings from './SubscriptionSettings.svelte';
@@ -185,7 +186,7 @@
       <Link href="/subscriptions" class="icon" label="Back"><Icon name="back" size={24} /></Link>
       <Artwork url={sub.feed.artwork_url} size={64} />
       <div class="grow">
-        <h1>{sub.feed.title ?? sub.feed.url}</h1>
+        <h1><Link href={podcastPath(sub.feed.url, sub.feed.title ?? '')}>{sub.feed.title ?? sub.feed.url}</Link></h1>
         <p class="muted small">
           {[
             sub.paused && 'Paused',

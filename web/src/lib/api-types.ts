@@ -181,6 +181,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/podcasts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Podcast
+         * @description Opens the feed when nobody follows it yet, but doesn't store it.
+         */
+        get: operations["get_podcast_api_podcasts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -190,6 +210,26 @@ export interface paths {
         };
         /** Search */
         get: operations["search_api_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/search/creator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search By Creator
+         * @description The podcasts by the creator of the one at ``feed_url``, or else by anyone with this name.
+         */
+        get: operations["search_by_creator_api_search_creator_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -595,6 +635,15 @@ export interface components {
             used_at: string | null;
             used_by: components["schemas"]["UserRef"] | null;
         };
+        /** LatestEpisode */
+        LatestEpisode: {
+            /** Duration S */
+            duration_s: number | null;
+            /** Pub Date */
+            pub_date: string | null;
+            /** Title */
+            title: string;
+        };
         /** MeOut */
         MeOut: {
             /** Display Name */
@@ -612,6 +661,25 @@ export interface components {
         Move: {
             /** After Id */
             after_id: string | null;
+        };
+        /** PodcastOut */
+        PodcastOut: {
+            /** Artwork Url */
+            artwork_url: string | null;
+            /** Author */
+            author: string | null;
+            /** Description Html */
+            description_html: string | null;
+            /** Feed Url */
+            feed_url: string;
+            /** Latest */
+            latest: components["schemas"]["LatestEpisode"][];
+            /** Link */
+            link: string | null;
+            /** Subscription Id */
+            subscription_id: string | null;
+            /** Title */
+            title: string | null;
         };
         /** ProviderOut */
         ProviderOut: {
@@ -1116,10 +1184,74 @@ export interface operations {
             };
         };
     };
+    get_podcast_api_podcasts_get: {
+        parameters: {
+            query: {
+                url: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PodcastOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     search_api_search_get: {
         parameters: {
             query: {
                 q: string;
+                country?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResult"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_by_creator_api_search_creator_get: {
+        parameters: {
+            query: {
+                name: string;
+                feed_url: string;
                 country?: string;
             };
             header?: never;

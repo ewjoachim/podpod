@@ -7,10 +7,12 @@
   import { navigate, route } from './lib/router.svelte';
   import AddSubscription from './pages/AddSubscription.svelte';
   import Admin from './pages/Admin.svelte';
+  import Creator from './pages/Creator.svelte';
   import EpisodeDetail from './pages/EpisodeDetail.svelte';
   import Import from './pages/Import.svelte';
   import Invite from './pages/Invite.svelte';
   import Login from './pages/Login.svelte';
+  import PodcastDetails from './pages/PodcastDetails.svelte';
   import Skips from './pages/Skips.svelte';
   import Stack from './pages/Stack.svelte';
   import SubscriptionDetail from './pages/SubscriptionDetail.svelte';
@@ -51,15 +53,18 @@
     route.path.match(/^\/subscriptions\/([^/]+)(?:\/(settings|skips))?$/) ?? [],
   );
   let episodeId = $derived(route.path.match(/^\/episodes\/([^/]+)$/)?.[1]);
-  let page: 'admin' | 'add' | 'episode' | 'import' | 'podcasts' | 'podcast' | 'stack' = $derived.by(() => {
+  let page: 'admin' | 'add' | 'creator' | 'details' | 'episode' | 'import' | 'podcasts' | 'podcast' | 'stack' = $derived.by(() => {
     if (route.path === '/admin' && me?.is_admin) return 'admin';
     if (route.path === '/import') return 'import';
     if (route.path === '/subscriptions') return 'podcasts';
     if (route.path === '/subscriptions/add') return 'add';
+    if (route.path === '/podcast') return 'details';
+    if (route.path === '/creator') return 'creator';
     if (episodeId) return 'episode';
     return subscriptionId ? 'podcast' : 'stack';
   });
-  let query = $derived(new URLSearchParams(route.search).get('q') ?? '');
+  let params = $derived(new URLSearchParams(route.search));
+  let query = $derived(params.get('q') ?? '');
 </script>
 
 {#if inviteToken}
@@ -78,6 +83,10 @@
     <Subscriptions {me} />
   {:else if page === 'add'}
     {#key query}<AddSubscription {query} />{/key}
+  {:else if page === 'details'}
+    {#key route.search}<PodcastDetails url={params.get('url') ?? ''} name={params.get('name') ?? ''} />{/key}
+  {:else if page === 'creator'}
+    {#key route.search}<Creator name={params.get('name') ?? ''} url={params.get('url') ?? ''} />{/key}
   {:else if page === 'episode'}
     {#key episodeId}<EpisodeDetail id={episodeId!} />{/key}
   {:else if page === 'podcast'}
