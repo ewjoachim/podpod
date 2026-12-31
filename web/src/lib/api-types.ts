@@ -90,6 +90,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/episodes/{episode_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Episode */
+        get: operations["get_episode_api_episodes__episode_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/episodes/{episode_id}/audio": {
         parameters: {
             query?: never;
@@ -325,6 +342,51 @@ export interface components {
             /** Last Seen At */
             last_seen_at: string | null;
         };
+        /** EpisodeDetails */
+        EpisodeDetails: {
+            /** Artwork Url */
+            artwork_url: string | null;
+            /** Description Html */
+            description_html: string | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** Episode Id */
+            episode_id: string;
+            /** Image Url */
+            image_url: string | null;
+            /** Is Video */
+            is_video: boolean;
+            /** Last Played At */
+            last_played_at: string | null;
+            /** Listened S */
+            listened_s: number;
+            /** Paused */
+            paused: boolean;
+            /** Position S */
+            position_s: number;
+            /**
+             * Pub Date
+             * Format: date-time
+             */
+            pub_date: string;
+            /** Show Title */
+            show_title: string | null;
+            /** Speed */
+            speed: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "completed" | "played";
+            /** Subscription Id */
+            subscription_id: string;
+            /** Title */
+            title: string;
+            /** Trim End S */
+            trim_end_s: number;
+            /** Trim Start S */
+            trim_start_s: number;
+        };
         /** EpisodeOut */
         EpisodeOut: {
             /** Duration S */
@@ -335,6 +397,8 @@ export interface components {
             gone_from_feed: boolean;
             /** Id */
             id: string;
+            /** Image Url */
+            image_url: string | null;
             /** Is Video */
             is_video: boolean;
             /** Itunes Episode */
@@ -556,6 +620,8 @@ export interface components {
             duration_s: number | null;
             /** Episode Id */
             episode_id: string;
+            /** Image Url */
+            image_url: string | null;
             /** Last Played At */
             last_played_at: string | null;
             /** Listened S */
@@ -648,6 +714,8 @@ export interface components {
             paused: boolean;
             /** Pivot At */
             pivot_at: string | null;
+            /** Played Count */
+            played_count: number;
             /** Rank */
             rank: string;
             /** Speed */
@@ -661,6 +729,8 @@ export interface components {
             trim_end_s: number;
             /** Trim Start S */
             trim_start_s: number;
+            /** Unplayed Count */
+            unplayed_count: number;
         };
         /**
          * SubscriptionPatch
@@ -872,6 +942,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderOut"][];
+                };
+            };
+        };
+    };
+    get_episode_api_episodes__episode_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                episode_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpisodeDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

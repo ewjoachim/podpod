@@ -40,7 +40,9 @@ class SubscriptionOut(pydantic.BaseModel):
     filters: filtering.Filters
     subscribed_at: dt.datetime
     episode_count: int
-    new_count: int
+    played_count: int
+    unplayed_count: int  # neither videos nor what the filters leave out
+    new_count: int  # the unplayed ones it follows
 
 
 class SubscriptionCreate(pydantic.BaseModel):
@@ -74,6 +76,7 @@ class EpisodeOut(pydantic.BaseModel):
     itunes_season: int | None
     itunes_episode: int | None
     link: str | None
+    image_url: str | None
     gone_from_feed: bool
     part_index: int | None
     part_total: int | None
@@ -86,14 +89,18 @@ class EpisodeOut(pydantic.BaseModel):
 
 
 async def _out(session: deps.DB, subs: list[models.Subscription]) -> list[SubscriptionOut]:
+    pivots = {s.id: s.pivot_at for s in subs}
+    rules = {s.id: filtering.Filters.model_validate_json(s.filters_json) for s in subs}
     rows = await session.execute(
-        sa.select(models.Episode.feed_id, sa.func.count())
-        .where(models.Episode.feed_id.in_({s.feed_id for s in subs}))
-        .group_by(models.Episode.feed_id)
-    )
-    counts: dict[str, int] = {feed_id: n for feed_id, n in rows}
-    rows = await session.execute(
-        sa.select(models.Subscription.id, models.Episode.title, models.Episode.duration_s)
+        sa.select(
+            models.Subscription.id,
+            models.Episode.title,
+            models.Episode.duration_s,
+            models.Episode.pub_date,
+            models.Episode.group_key,
+            models.Episode.is_video,
+            models.EpisodeState.status,
+        )
         .join(models.Episode, models.Episode.feed_id == models.Subscription.feed_id)
         .outerjoin(
             models.EpisodeState,
@@ -102,21 +109,23 @@ async def _out(session: deps.DB, subs: list[models.Subscription]) -> list[Subscr
                 models.EpisodeState.user_id == models.Subscription.user_id,
             ),
         )
-        .where(
-            models.Subscription.id.in_([s.id for s in subs]),
-            models.Episode.is_video.is_(False),
-            models.EpisodeState.status.is_(None),
-            sa.or_(
-                models.Subscription.pivot_at.is_(None),
-                models.Episode.pub_date >= models.Subscription.pivot_at,
-            ),
-        )
+        .where(models.Subscription.id.in_(pivots))
     )
-    rules = {s.id: filtering.Filters.model_validate_json(s.filters_json) for s in subs}
+    rows = list(rows)
+    new = [r for r in rows if stack.side_of(r.pub_date, pivots[r.id]) == "new"]
+    new_series = {(r.id, r.group_key) for r in new if r.group_key}
+    unplayed = [
+        r
+        for r in rows
+        if r.status is None and not r.is_video and not rules[r.id].leave_out(r.title, r.duration_s)
+    ]
+    episode_counts = collections.Counter(r.id for r in rows)
+    played_counts = collections.Counter(r.id for r in rows if r.status)
+    unplayed_counts = collections.Counter(r.id for r in unplayed)
     new_counts = collections.Counter(
-        subscription_id
-        for subscription_id, title, duration_s in rows
-        if not rules[subscription_id].leave_out(title, duration_s)
+        r.id
+        for r in unplayed
+        if (r.id, r.group_key) in new_series or stack.side_of(r.pub_date, pivots[r.id]) == "new"
     )
     return [
         SubscriptionOut(
@@ -130,7 +139,9 @@ async def _out(session: deps.DB, subs: list[models.Subscription]) -> list[Subscr
             paused=s.paused,
             filters=rules[s.id],
             subscribed_at=s.subscribed_at,
-            episode_count=counts.get(s.feed_id, 0),
+            episode_count=episode_counts[s.id],
+            played_count=played_counts[s.id],
+            unplayed_count=unplayed_counts[s.id],
             new_count=new_counts[s.id],
         )
         for s in subs
@@ -302,6 +313,7 @@ async def list_episodes(
             itunes_season=e.itunes_season,
             itunes_episode=e.itunes_episode,
             link=e.link,
+            image_url=e.image_url,
             gone_from_feed=e.gone_from_feed_at is not None,
             part_index=e.part_index,
             part_total=e.part_total,

@@ -160,6 +160,7 @@ class Episode(Base):
     part_total: orm.Mapped[int | None]
     group_key: orm.Mapped[str | None]
     link: orm.Mapped[str | None]
+    image_url: orm.Mapped[str | None]
     description: orm.Mapped[str | None] = orm.mapped_column(sa.Text)
     first_seen_at: orm.Mapped[dt.datetime] = orm.mapped_column(default=db.utcnow)
     gone_from_feed_at: orm.Mapped[dt.datetime | None]  # feeds prune old items; we keep them

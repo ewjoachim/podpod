@@ -42,6 +42,7 @@ class ParsedEpisode:
     itunes_season: int | None
     episode_type: str | None
     link: str | None
+    image_url: str | None
     description: str | None
     feed_index: int
 
@@ -146,6 +147,12 @@ def _plain(value: Any) -> str | None:
     return _text(html.unescape(str(value))) if value is not None else None
 
 
+def _description(entry: Any) -> str | None:
+    """The longest one: feeds often have both a summary and the full notes."""
+    texts = [entry.get("summary"), *(content.get("value") for content in entry.get("content", []))]
+    return max(filter(None, map(_text, texts)), key=len, default=None)
+
+
 def parse_feed(body: bytes) -> ParsedFeed:
     parsed = feedparser.parse(body, resolve_relative_uris=False, sanitize_html=True)
     meta = parsed.get("feed", {})
@@ -184,7 +191,8 @@ def parse_feed(body: bytes) -> ParsedFeed:
                 itunes_season=_int(entry.get("itunes_season")),
                 episode_type=(_text(entry.get("itunes_episodetype")) or "").lower() or None,
                 link=_text(entry.get("link")),
-                description=_text(entry.get("summary")),
+                image_url=_text((entry.get("image") or {}).get("href")),
+                description=_description(entry),
                 feed_index=index,
             )
         )

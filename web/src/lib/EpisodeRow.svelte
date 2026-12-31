@@ -2,6 +2,7 @@
   import { duration } from './api';
   import { downloads } from './downloads.svelte';
   import Icon from './Icon.svelte';
+  import Link from './Link.svelte';
   import MenuButton, { type Action } from './MenuButton.svelte';
   import { player, type Playable } from './player.svelte';
 
@@ -49,7 +50,8 @@
 
 {#snippet about()}
   <span class="grow">
-    <span class="ellipsis">{episode.title}</span>
+    {#if inline}<Link href="/episodes/{episode.episode_id}" class="ellipsis">{episode.title}</Link>
+    {:else}<span class="ellipsis">{episode.title}</span>{/if}
     {#if note}<span class="ellipsis muted small">{note}</span>{/if}
   </span>
   {#if pill}<span class="pill small">{pill}</span>{/if}

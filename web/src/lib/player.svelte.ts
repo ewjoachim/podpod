@@ -3,7 +3,7 @@ import { downloads, syncDownloads } from './downloads.svelte';
 import { record } from './outbox';
 import { drop, loadStack, stack } from './stack.svelte';
 
-export type Playable = Omit<StackItem, 'section' | 'subscription_id'>;
+export type Playable = Omit<StackItem, 'section'>;
 
 const SAVE_EVERY_MS = 15_000;
 const REFRESH_EVERY_MS = 5 * 60_000;
@@ -30,16 +30,20 @@ let pausedAt: number | null = null;
 let savedAt = 0;
 let refreshedAt = 0;
 
-export const fromEpisode = (ep: Episode, { feed, trim_start_s, trim_end_s, speed }: Subscription): Playable => ({
+export const fromEpisode = (ep: Episode, { id, feed, trim_start_s, trim_end_s, speed }: Subscription): Playable => ({
   ...ep,
   trim_start_s,
   trim_end_s,
   speed,
   episode_id: ep.id,
+  subscription_id: id,
   position_s: ep.status === 'completed' ? 0 : ep.position_s,
   show_title: feed.title,
   artwork_url: feed.artwork_url,
 });
+
+/** The episode's own image, or its podcast's. */
+export const image = (episode: Playable): string | null => episode.image_url ?? episode.artwork_url;
 
 /** What's playing, or what would play. */
 export const upFirst = (): Playable | undefined => player.episode ?? stack.items[0];
@@ -99,10 +103,11 @@ function load(episode: Playable): void {
   audio.defaultPlaybackRate = episode.speed ?? 1;
   audio.src = downloads.get(episode.episode_id) ?? `/api/episodes/${episode.episode_id}/audio`;
   if ('mediaSession' in navigator) {
+    const src = image(episode);
     navigator.mediaSession.metadata = new MediaMetadata({
       title: episode.title,
       artist: episode.show_title ?? '',
-      artwork: episode.artwork_url ? [{ src: episode.artwork_url }] : [],
+      artwork: src ? [{ src }] : [],
     });
   }
 }

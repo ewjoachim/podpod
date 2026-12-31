@@ -107,7 +107,22 @@ async def test_new_episodes_are_counted(make_account, web: fakeweb.FakeWeb) -> N
         f"/api/episodes/{episodes['Ep 3']['id']}/state", json={"at": at, "status": "played"}
     )
     patched = await me.client.patch(path, json={"pivot_at": episodes["Ep 2"]["pub_date"]})
-    assert patched.json()["new_count"] == 1
+    out = patched.json()
+    assert (out["new_count"], out["unplayed_count"], out["played_count"]) == (1, 2, 1)
+
+
+async def test_a_series_across_the_pivot_counts_as_followed(make_account, web: fakeweb.FakeWeb) -> None:
+    parts = [
+        feeds.item(f"Rome {n}/2", guid=f"r{n}", date=feeds.day(n), url=f"http://cdn.test/r{n}.mp3")
+        for n in (2, 1)
+    ]
+    web.add(FEED, feeds.rss(*parts))
+    me = await make_account()
+    sub = (await me.client.post("/api/subscriptions", json={"url": FEED})).json()
+    assert sub["new_count"] == 0
+    pivot = {"pivot_at": feeds.day(2).isoformat()}
+    patched = await me.client.patch(f"/api/subscriptions/{sub['id']}", json=pivot)
+    assert patched.json()["new_count"] == 2
 
 
 async def test_filters(make_account, web: fakeweb.FakeWeb) -> None:
@@ -121,7 +136,7 @@ async def test_filters(make_account, web: fakeweb.FakeWeb) -> None:
 
     patched = await me.client.patch(path, json={"filters": {"only": ["ep"], "skip": ["2"]}})
     assert patched.json()["filters"]["skip"] == ["2"]
-    assert patched.json()["new_count"] == 2
+    assert patched.json()["new_count"] == patched.json()["unplayed_count"] == 2
     assert await waiting() == ["Ep 1", "Ep 3"]
     episodes = (await me.client.get(f"{path}/episodes")).json()
     assert [e["left_out"] for e in episodes] == [False, True, False]

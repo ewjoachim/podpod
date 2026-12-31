@@ -1,6 +1,7 @@
 import type { StackItem } from './api';
 import type { Action } from './MenuButton.svelte';
 import { player, refresh, stop } from './player.svelte';
+import { navigate } from './router.svelte';
 import { record } from './outbox';
 import { drop, playNext, stack } from './stack.svelte';
 
@@ -30,6 +31,16 @@ export function playNextAction(item: Omit<StackItem, 'section'>): Action {
     },
   };
 }
+
+/** The menu entries that open an episode's page and its podcast's. */
+export const goToDetails = ({ episode_id }: { episode_id: string }): Action => ({
+  label: 'Details',
+  run: () => navigate(`/episodes/${episode_id}`),
+});
+export const goToPodcast = ({ subscription_id }: { subscription_id: string }): Action => ({
+  label: 'Go to podcast',
+  run: () => navigate(`/subscriptions/${subscription_id}`),
+});
 
 /** Puts a played episode back in the stack. */
 export async function reopen(episodeId: string): Promise<void> {

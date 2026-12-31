@@ -201,3 +201,20 @@ def test_a_clock_that_is_ahead_does_not_win_forever() -> None:
 def test_reopening_starts_over_only_after_finishing(status: str, position_s: float) -> None:
     state = patched((3, {"position_s": 500}), (2, {"status": status}), (1, {"status": "open"}))
     assert (state.status, state.position_s) == (None, position_s)
+
+
+async def test_episode_details(me: Listener, web: fakeweb.FakeWeb, make_account) -> None:
+    extra = "<itunes:image href='http://cdn.test/d.jpg'/><description>Hello\nyou</description>"
+    item = feeds.item("d1", guid="d1", date=feeds.day(1), url="http://cdn.test/d1.mp3", extra=extra)
+    web.add("http://d.test/feed.xml", feeds.rss(item, title="Show d"))
+    subscription_id = await me.subscribe("d")
+    await me.stack()
+    assert me.items["d1"]["image_url"] == "http://cdn.test/d.jpg"
+    await me.patch("d1", position_s=12, status="played")
+    path = f"/api/episodes/{me.items['d1']['episode_id']}"
+    details = (await me.client.get(path)).json()
+    assert details["description_html"] == "Hello<br>you"
+    assert (details["show_title"], details["subscription_id"]) == ("Show d", subscription_id)
+    assert (details["status"], details["position_s"]) == ("played", 12)
+    bob = await make_account()
+    assert (await bob.client.get(path)).status_code == 404

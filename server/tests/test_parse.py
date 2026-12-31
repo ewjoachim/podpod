@@ -119,3 +119,17 @@ def test_billion_laughs_does_not_blow_up() -> None:
         feeds.rss(feeds.item("&l9;", guid="g", url="https://cdn.test/a.mp3"), prolog=prolog).encode()
     )
     assert all(len(e.title) < 10_000 for e in feed.episodes)
+
+
+def test_episode_image_and_longest_description() -> None:
+    extra = (
+        '<itunes:image href="http://cdn.test/1.jpg"/><description>Short</description>'
+        "<content:encoded><![CDATA[<p>Much longer</p>]]></content:encoded>"
+    )
+    items = [
+        feeds.item("a", url="http://cdn.test/a.mp3", extra=extra),
+        feeds.item("b", url="http://cdn.test/b.mp3"),
+    ]
+    a, b = parse.parse_feed(feeds.rss(*items).encode()).episodes
+    assert (a.image_url, a.description) == ("http://cdn.test/1.jpg", "<p>Much longer</p>")
+    assert (b.image_url, b.description) == (None, None)

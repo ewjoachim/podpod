@@ -1,7 +1,7 @@
 """The listening stack, and what a user does with an episode."""
 
 import datetime as dt
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import fastapi
 import fastapi.responses
@@ -10,19 +10,20 @@ import sqlalchemy as sa
 
 from podpod import audio, db, deps, filtering, models, stack
 from podpod.auth import sessions
+from podpod.feeds import notes
 
 router = fastapi.APIRouter(prefix="/api", tags=["episodes"])
 
 EpisodeStatus = Literal["open", "completed", "played"]
 
 
-class StackItem(pydantic.BaseModel):
+class PlayableOut(pydantic.BaseModel):
     episode_id: str
     subscription_id: str
-    section: stack.Section
     title: str
     show_title: str | None
-    artwork_url: str | None
+    artwork_url: str | None  # the podcast's
+    image_url: str | None  # the episode's own
     pub_date: dt.datetime
     duration_s: int | None
     position_s: float
@@ -31,6 +32,17 @@ class StackItem(pydantic.BaseModel):
     trim_start_s: int
     trim_end_s: int
     speed: float | None
+
+
+class StackItem(PlayableOut):
+    section: stack.Section
+
+
+class EpisodeDetails(PlayableOut):
+    status: EpisodeStatus
+    is_video: bool
+    paused: bool
+    description_html: str | None
 
 
 class StackOut(pydantic.BaseModel):
@@ -118,51 +130,58 @@ async def user_stack(session: deps.DB, user_id: str) -> list[tuple[str, stack.Se
     )
 
 
+def _playables(
+    user_id: str,
+) -> sa.Select[models.Episode, models.Feed, models.Subscription, models.EpisodeState]:
+    """The episodes of the podcasts the user subscribes to."""
+    return (
+        sa.select(models.Episode, models.Feed, models.Subscription, models.EpisodeState)
+        .join(models.Feed, models.Feed.id == models.Episode.feed_id)
+        .join(
+            models.Subscription,
+            sa.and_(models.Subscription.feed_id == models.Feed.id, models.Subscription.user_id == user_id),
+        )
+        .outerjoin(
+            models.EpisodeState,
+            sa.and_(
+                models.EpisodeState.episode_id == models.Episode.id, models.EpisodeState.user_id == user_id
+            ),
+        )
+    )
+
+
+def _playable(
+    episode: models.Episode, feed: models.Feed, sub: models.Subscription, state: models.EpisodeState | None
+) -> dict[str, Any]:
+    """The fields of ``PlayableOut``."""
+    return {
+        "episode_id": episode.id,
+        "subscription_id": sub.id,
+        "title": episode.title,
+        "show_title": feed.title,
+        "artwork_url": feed.artwork_url,
+        "image_url": episode.image_url,
+        "pub_date": episode.pub_date,
+        "duration_s": episode.duration_s,
+        "position_s": state.position_s if state else 0,
+        "listened_s": state.listened_s if state else 0,
+        "last_played_at": state.last_played_at if state else None,
+        "trim_start_s": sub.trim_start_s,
+        "trim_end_s": sub.trim_end_s,
+        "speed": sub.speed,
+    }
+
+
 @router.get("/stack")
 async def get_stack(
     user: sessions.CurrentUser, session: deps.DB, limit: Annotated[int, fastapi.Query(ge=1, le=200)] = 50
 ) -> StackOut:
     stack = await user_stack(session, user.id)
     shown = dict(stack[:limit])
-    rows = await session.execute(
-        sa.select(
-            models.Episode,
-            models.Feed.title,
-            models.Feed.artwork_url,
-            models.Subscription,
-            models.EpisodeState,
-        )
-        .join(models.Feed, models.Feed.id == models.Episode.feed_id)
-        .join(
-            models.Subscription,
-            sa.and_(models.Subscription.feed_id == models.Feed.id, models.Subscription.user_id == user.id),
-        )
-        .outerjoin(
-            models.EpisodeState,
-            sa.and_(
-                models.EpisodeState.episode_id == models.Episode.id, models.EpisodeState.user_id == user.id
-            ),
-        )
-        .where(models.Episode.id.in_(shown))
-    )
+    rows = await session.execute(_playables(user.id).where(models.Episode.id.in_(shown)))
     items = {
-        episode.id: StackItem(
-            episode_id=episode.id,
-            subscription_id=sub.id,
-            section=shown[episode.id],
-            title=episode.title,
-            show_title=show_title,
-            artwork_url=artwork_url,
-            pub_date=episode.pub_date,
-            duration_s=episode.duration_s,
-            position_s=state.position_s if state else 0,
-            listened_s=state.listened_s if state else 0,
-            last_played_at=state.last_played_at if state else None,
-            trim_start_s=sub.trim_start_s,
-            trim_end_s=sub.trim_end_s,
-            speed=sub.speed,
-        )
-        for episode, show_title, artwork_url, sub, state in rows
+        episode.id: StackItem(section=shown[episode.id], **_playable(episode, feed, sub, state))
+        for episode, feed, sub, state in rows
     }
     return StackOut(items=[items[i] for i in shown], total=len(stack))
 
@@ -177,6 +196,22 @@ async def require_episode(session: deps.DB, user_id: str, episode_id: str) -> mo
     if episode is None:
         raise fastapi.HTTPException(fastapi.status.HTTP_404_NOT_FOUND, "no such episode")
     return episode
+
+
+@router.get("/episodes/{episode_id}")
+async def get_episode(episode_id: str, user: sessions.CurrentUser, session: deps.DB) -> EpisodeDetails:
+    rows = await session.execute(_playables(user.id).where(models.Episode.id == episode_id))
+    row = rows.one_or_none()
+    if row is None:
+        raise fastapi.HTTPException(fastapi.status.HTTP_404_NOT_FOUND, "no such episode")
+    episode, feed, sub, state = row
+    return EpisodeDetails(
+        status=episode_status(state),
+        is_video=episode.is_video,
+        paused=sub.paused,
+        description_html=notes.to_html(episode.description) if episode.description else None,
+        **_playable(episode, feed, sub, state),
+    )
 
 
 def apply_patch(state: models.EpisodeState, patch: StatePatch, *, now: dt.datetime) -> None:

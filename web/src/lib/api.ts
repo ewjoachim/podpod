@@ -24,6 +24,7 @@ export function errorMessage(error: unknown): string {
 export type Subscription = components['schemas']['SubscriptionOut'];
 export type SubscriptionPatch = components['schemas']['SubscriptionPatch'];
 export type SearchResult = components['schemas']['SearchResult'];
+export type EpisodeDetails = components['schemas']['EpisodeDetails'];
 export type StackItem = components['schemas']['StackItem'];
 export type StatePatch = components['schemas']['StatePatch'];
 export type Episode = components['schemas']['EpisodeOut'];

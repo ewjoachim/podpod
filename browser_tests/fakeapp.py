@@ -13,9 +13,11 @@ from tests import fakeweb, feeds
 
 SHOWS = ("tech", "story", "science")
 TITLES = {show: [f"{show.title()} {n}" for n in (1, 2, 3, 4)] for show in SHOWS} | {
-    "history": ["Rome 1/2", "Oslo", "Rome 2/2", "Paris"]
+    "history": ["Rome 1/2", "Oslo", "Rome 2/2", "Paris"],
+    "daily": [f"Daily {n}" for n in range(1, 41)],
 }
 EPISODE_S = 50
+NOTES = "<description><![CDATA[<p>About this <a href='http://notes.test/'>episode</a></p>]]></description>"
 SESSION_TOKEN = "browser-tests"
 
 
@@ -40,11 +42,12 @@ def _add_podcasts(web: fakeweb.FakeWeb) -> None:
                 url=f"http://cdn.test/{show}{n}.wav",
                 mime="audio/wav",
                 duration=str(EPISODE_S),
+                extra=NOTES,
             )
             for n, title in reversed(list(enumerate(titles, 1)))
         ]
         web.add(f"http://{show}.test/feed.xml", feeds.rss(*episodes, title=show.title()))
-        for n in (1, 2, 3, 4):
+        for n in range(1, len(titles) + 1):
             web.add(f"http://cdn.test/{show}{n}.wav", sound, content_type="audio/wav")
 
 

@@ -3,9 +3,9 @@
   import { clock, duration } from './api';
   import { downloads } from './downloads.svelte';
   import Icon from './Icon.svelte';
-  import { markPlayed } from './marks.svelte';
+  import { goToDetails, goToPodcast, markPlayed } from './marks.svelte';
   import MenuButton from './MenuButton.svelte';
-  import { left, play, player, seekTo, skip, toggle, type Playable } from './player.svelte';
+  import { image, left, play, player, seekTo, skip, toggle, type Playable } from './player.svelte';
 
   /** What's playing, or what would play. */
   let { episode }: { episode: Playable } = $props();
@@ -13,12 +13,17 @@
   let loaded = $derived(player.episode?.episode_id === episode.episode_id);
   let position = $derived(loaded ? player.position : episode.position_s);
   let total = $derived((loaded && player.duration) || episode.duration_s || 0);
+  let actions = $derived([
+    { label: 'Mark as played', run: () => markPlayed(episode) },
+    goToDetails(episode),
+    goToPodcast(episode),
+  ]);
   let playing = $derived(loaded && player.playing);
 </script>
 
 <section class="card player-card" aria-label="Player">
   <div class="row">
-    <Artwork url={episode.artwork_url} size={76} />
+    <Artwork url={image(episode)} size={76} />
     <span class="grow">
       <span class="ellipsis muted">
         {episode.show_title}
@@ -26,7 +31,7 @@
       </span>
       <strong class="title">{episode.title}</strong>
     </span>
-    <MenuButton class="icon muted" label="More" actions={[{ label: 'Mark as played', run: () => markPlayed(episode) }]}>
+    <MenuButton class="icon muted" label="More" {actions}>
       <Icon name="more" />
     </MenuButton>
   </div>
