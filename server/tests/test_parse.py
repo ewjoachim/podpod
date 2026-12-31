@@ -133,3 +133,19 @@ def test_episode_image_and_longest_description() -> None:
     a, b = parse.parse_feed(feeds.rss(*items).encode()).episodes
     assert (a.image_url, a.description) == ("http://cdn.test/1.jpg", "<p>Much longer</p>")
     assert (b.image_url, b.description) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("tags", "author"),
+    [
+        ("<itunes:author>France Inter</itunes:author>", "France Inter"),
+        ("<itunes:author>Someone (BBC)</itunes:author>", "Someone (BBC)"),
+        ("<managingEditor>ann@show.test (Ann)</managingEditor>", "Ann"),
+    ],
+)
+@pytest.mark.parametrize(
+    "owner", ["", "<itunes:owner><itunes:email>a@show.test</itunes:email></itunes:owner>"]
+)
+def test_author_without_email(tags: str, author: str, owner: str) -> None:
+    feed = feeds.rss(tags, owner).replace("<itunes:author>Someone</itunes:author>", "")
+    assert parse.parse_feed(feed.encode()).author == author

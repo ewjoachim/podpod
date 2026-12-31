@@ -21,6 +21,7 @@ AUDIO_EXTENSIONS = (".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".wav", ".f
 MAX_DURATION_S = 7 * 86400
 MAX_DB_INT = 2**63 - 1
 _SPACES = re.compile(r"\s+")
+_NAME_AND_EMAIL = re.compile(r"(?P<name>.*?)\s*\(\S+@\S+\)|\S+@\S+\s*\((?P<other_name>.*)\)")
 
 
 class FeedParseError(Exception):
@@ -153,6 +154,13 @@ def _description(entry: Any) -> str | None:
     return max(filter(None, map(_text, texts)), key=len, default=None)
 
 
+def _author(meta: Any) -> str | None:
+    """Feedparser adds the owner's email: "Someone (someone@show.test)"."""
+    author = _plain(meta.get("author")) or _plain(meta.get("itunes_author"))
+    match = _NAME_AND_EMAIL.fullmatch(author or "")
+    return (match["name"] or match["other_name"] or None) if match else author
+
+
 def parse_feed(body: bytes) -> ParsedFeed:
     parsed = feedparser.parse(body, resolve_relative_uris=False, sanitize_html=True)
     meta = parsed.get("feed", {})
@@ -199,7 +207,7 @@ def parse_feed(body: bytes) -> ParsedFeed:
 
     return ParsedFeed(
         title=_plain(meta.get("title")),
-        author=_plain(meta.get("author")) or _plain(meta.get("itunes_author")),
+        author=_author(meta),
         artwork_url=_text(image.get("href")) or _text(image.get("url")),
         link=_text(meta.get("link")),
         description=_text(meta.get("summary") or meta.get("subtitle")),
