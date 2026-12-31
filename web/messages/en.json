@@ -177,5 +177,6 @@
   "error_already": "You're already subscribed to this podcast",
   "error_address": "That doesn't look like a feed URL.",
   "error_fetch": "Couldn't fetch the feed: {reason}",
-  "error_not_feed": "That URL isn't a podcast feed: {reason}"
+  "error_not_feed": "That URL isn't a podcast feed: {reason}",
+  "show_more": "Show more"
 }

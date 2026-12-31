@@ -502,6 +502,8 @@ export interface components {
             artwork_url: string | null;
             /** Author */
             author: string | null;
+            /** Description */
+            description: string | null;
             /** Id */
             id: string;
             /** Last Error */

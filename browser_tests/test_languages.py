@@ -12,7 +12,7 @@ def test_french(page: sync_api.Page) -> None:
     page.goto("/subscriptions")
     page.get_by_role("link", name="Tech").click()
     page.locator("ul.episodes").get_by_role("button", name="Plus : Tech 1", exact=True).click()
-    page.get_by_role("menuitem", name="En marquer plusieurs comme écoutés").click()
+    page.get_by_role("menuitem", name="Marquer plusieurs épisodes").click()
     page.get_by_role("button", name="Tech 1").click()
     sync_api.expect(page.get_by_text("1 épisode marqué comme écouté")).to_be_visible()
     page.goto("/subscriptions")

@@ -4,6 +4,7 @@
   import Artwork from '../lib/Artwork.svelte';
   import Icon from '../lib/Icon.svelte';
   import Link from '../lib/Link.svelte';
+  import { creatorPath } from '../lib/podcasts';
   import { back, navigate } from '../lib/router.svelte';
 
   let { url, name }: { url: string; name: string } = $props();
@@ -50,7 +51,7 @@
       <div>
         <h1>{podcast.title ?? podcast.feed_url}</h1>
         {#if podcast.author}
-          <Link href="/creator?{new URLSearchParams({ name: podcast.author, url: podcast.feed_url })}" class="link">{podcast.author}</Link>
+          <Link href={creatorPath(podcast.author, podcast.feed_url)} class="link">{podcast.author}</Link>
         {/if}
         {#if podcast.link}
           <p class="small"><a class="link" href={podcast.link} target="_blank" rel="noopener noreferrer">{m.website()}</a></p>

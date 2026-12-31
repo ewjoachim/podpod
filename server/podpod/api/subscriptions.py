@@ -13,9 +13,13 @@ from sqlalchemy import orm
 from podpod import db, deps, filtering, models, ranking, stack
 from podpod.api import episodes
 from podpod.auth import sessions
-from podpod.feeds import refresh
+from podpod.feeds import notes, refresh
 
 router = fastapi.APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
+
+
+def _excerpt(description: str | None) -> str | None:
+    return notes.excerpt(description) if description else None
 
 
 class FeedOut(pydantic.BaseModel):
@@ -25,6 +29,7 @@ class FeedOut(pydantic.BaseModel):
     author: str | None
     artwork_url: str | None
     link: str | None
+    description: Annotated[str | None, pydantic.AfterValidator(_excerpt)]
     last_success_at: dt.datetime | None
     last_error: str | None
 

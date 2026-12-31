@@ -43,7 +43,7 @@
   "play_next": "Écouter ensuite",
   "dont_play_next": "Ne plus écouter ensuite",
   "mark_as_played": "Marquer comme écouté",
-  "mark_several": "En marquer plusieurs comme écoutés",
+  "mark_several": "Marquer plusieurs épisodes",
   "put_back": "Remettre à écouter",
   "details": "Détails",
   "go_to_podcast": "Voir le podcast",
@@ -179,5 +179,6 @@
   "error_already": "Vous suivez déjà ce podcast",
   "error_address": "Cette adresse n’est pas valable.",
   "error_fetch": "Impossible d’ouvrir le flux : {reason}",
-  "error_not_feed": "Cette adresse n’est pas celle d’un podcast."
+  "error_not_feed": "Cette adresse n’est pas celle d’un podcast.",
+  "show_more": "Voir plus"
 }

@@ -5,3 +5,8 @@ export const country = new Intl.Locale(navigator.language).region;
 export function podcastPath(url: string, name: string): string {
   return `/podcast?${new URLSearchParams({ url, name })}`;
 }
+
+/** The other podcasts by whoever makes the one at `url`. */
+export function creatorPath(name: string, url: string): string {
+  return `/creator?${new URLSearchParams({ name, url })}`;
+}

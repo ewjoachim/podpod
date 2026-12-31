@@ -11,7 +11,7 @@
   import type { Action } from '../lib/MenuButton.svelte';
   import { recordAll } from '../lib/outbox';
   import { fromEpisode, play, player, refresh } from '../lib/player.svelte';
-  import { podcastPath } from '../lib/podcasts';
+  import { creatorPath, podcastPath } from '../lib/podcasts';
   import { restoreScroll } from '../lib/router.svelte';
   import { extraWide } from '../lib/screen';
   import SubscriptionSettings from './SubscriptionSettings.svelte';
@@ -188,6 +188,9 @@
       <Artwork url={sub.feed.artwork_url} size={64} />
       <div class="grow">
         <h1><Link href={podcastPath(sub.feed.url, sub.feed.title ?? '')}>{sub.feed.title ?? sub.feed.url}</Link></h1>
+        {#if sub.feed.author}
+          <Link href={creatorPath(sub.feed.author, sub.feed.url)} class="link small">{sub.feed.author}</Link>
+        {/if}
         <p class="muted small">
           {[
             sub.paused && m.paused(),
@@ -196,13 +199,19 @@
             sub.trim_end_s && m.skips_end({ seconds: sub.trim_end_s }),
           ]
             .filter(Boolean)
-            .join(' · ') || (sub.feed.author ?? '')}
+            .join(' · ')}
         </p>
       </div>
       {#if !extraWide.current}
         <Link href="/subscriptions/{id}/settings" class="icon" label={m.settings()}><Icon name="settings" size={24} /></Link>
       {/if}
     </header>
+    {#if sub.feed.description}
+      <div class="excerpt small">
+        <p class="muted">{sub.feed.description}</p>
+        <Link href={podcastPath(sub.feed.url, sub.feed.title ?? '')} class="link">{m.show_more()}</Link>
+      </div>
+    {/if}
     {#if end}
       <div class="notice row sticky" role="status">
         {#if making === 'series'}
