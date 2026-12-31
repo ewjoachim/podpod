@@ -45,8 +45,21 @@ def test_search_results() -> None:
         {"collectionName": "One", "artistName": "Someone", "feedUrl": "https://one.test/feed"},
         {"collectionName": "Apple only", "artistName": "Someone"},
         {"collectionName": "Affaires sensibles", "artistName": "France Inter"},
+        {"collectionName": "One again", "artistName": "Someone", "feedUrl": "https://one.test/feed"},
     ]
     assert [(r.title, r.feed_url) for r in search.to_results(found)] == [
         ("One", "https://one.test/feed"),
         ("Affaires sensibles", "https://www.radiofrance.fr/franceinter/podcasts/affaires-sensibles"),
     ]
+
+
+def test_creator() -> None:
+    found = [
+        {"collectionName": "One", "artistName": "Ann", "artistId": 12, "feedUrl": "https://one.test/feed"},
+        {"collectionName": "Two", "artistName": "ann", "feedUrl": "https://two.test/feed"},
+        {"collectionName": "Three", "artistName": "Ann and Bob", "feedUrl": "https://three.test/feed"},
+    ]
+    assert search.creator_id(found, "https://one.test/feed") == 12
+    assert search.creator_id(found, "https://two.test/feed") is None
+    assert search.creator_id(found, "https://other.test/feed") is None
+    assert [show["collectionName"] for show in search.named(found, "Ann")] == ["One", "Two"]

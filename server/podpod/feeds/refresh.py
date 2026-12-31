@@ -119,39 +119,50 @@ async def _apply(
             episode.gone_from_feed_at = now
 
 
-async def add_feed(
-    maker: sa_asyncio.async_sessionmaker[sa_asyncio.AsyncSession], client: httpx.AsyncClient, url: str
-) -> str:
-    """Return the id of the feed at ``url``, or announced by the page there. Store it if it's new."""
+@dataclasses.dataclass(frozen=True)
+class OpenedFeed:
+    url: str
+    fetched: fetch.Fetched
+    parsed: parse.ParsedFeed
+
+    @property
+    def urls(self) -> set[str]:
+        """Where it was found, and where it moved to."""
+        return {self.url, self.fetched.moved_to or self.url}
+
+
+async def open_feed(client: httpx.AsyncClient, url: str) -> OpenedFeed:
+    """Read the feed at ``url``, or the one announced by the page there. Nothing is stored."""
     try:
-        return await _add_feed(maker, client, url)
+        result = await _fetch_and_parse(client, url, None, None)
     except NotAFeedError as exc:
         if exc.feed_url is None:
             raise
-        return await _add_feed(maker, client, exc.feed_url)
+        url = normalize_feed_url(exc.feed_url)
+        result = await _fetch_and_parse(client, url, None, None)
+    assert not isinstance(result, fetch.NotModified)  # ruff: ignore[assert]  # no validators were sent
+    return OpenedFeed(url, *result)
 
 
-async def _add_feed(
+async def add_feed(
     maker: sa_asyncio.async_sessionmaker[sa_asyncio.AsyncSession], client: httpx.AsyncClient, url: str
 ) -> str:
+    """Return the id of the feed that ``open_feed`` finds at ``url``, storing it if it's new."""
     url = normalize_feed_url(url)
     async with db.session_scope(maker) as session:
         feed_id = await session.scalar(sa.select(models.Feed.id).where(models.Feed.url == url))
     if feed_id is not None:
         return feed_id
 
-    result = await _fetch_and_parse(client, url, None, None)
-    assert not isinstance(result, fetch.NotModified)  # ruff: ignore[assert]  # no validators were sent
-    fetched, parsed = result
-    final_url = fetched.moved_to or url
+    opened = await open_feed(client, url)
     async with db.session_scope(maker) as session:
         # Someone may have added it meanwhile, or it may be known under its new URL.
-        feed = await session.scalar(sa.select(models.Feed).where(models.Feed.url.in_({url, final_url})))
+        feed = await session.scalar(sa.select(models.Feed).where(models.Feed.url.in_(opened.urls)))
         if feed is None:
-            feed = models.Feed(url=final_url)
+            feed = models.Feed(url=opened.fetched.moved_to or opened.url)
             session.add(feed)
             await session.flush()
-        await _apply(session, feed, fetched, parsed)
+        await _apply(session, feed, opened.fetched, opened.parsed)
         return feed.id
 
 

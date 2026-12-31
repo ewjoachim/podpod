@@ -228,3 +228,38 @@ def test_showing_the_oldest_first(page: sync_api.Page) -> None:
     page.get_by_role("button", name="Show newest first").click()
     sync_api.expect(titles).to_have_text(["Paris", "Rome 1/2", "Rome 2/2", "Oslo"])
     listening.wait_for_stack(page, lambda stack: list(stack) == before)
+
+
+def test_details_before_and_after_adding(page: sync_api.Page) -> None:
+    found = [
+        {
+            "title": "History",
+            "author": "Someone",
+            "artwork_url": None,
+            "feed_url": "http://history.test/feed.xml",
+        }
+    ]
+    page.route("**/api/search?*", lambda route: route.fulfill(json=found))
+    page.route("**/api/search/creator?*", lambda route: route.fulfill(json=found))
+    page.goto("/subscriptions")
+    page.get_by_role("searchbox").fill("history")
+    page.keyboard.press("Enter")
+    page.get_by_role("link", name="History").click()
+    sync_api.expect(page.get_by_role("heading", name="Latest episodes")).to_be_visible()
+    sync_api.expect(page.get_by_text("Paris")).to_be_visible()
+    page.get_by_role("link", name="Someone").click()
+    page.get_by_role("link", name="History").click()
+    page.get_by_role("button", name="Add", exact=True).click()
+
+    page.get_by_role("link", name="History").click()
+    page.get_by_role("heading", name="History").get_by_role("link").click()
+    sync_api.expect(page.get_by_role("heading", name="Latest episodes")).to_have_count(0)
+    page.get_by_role("link", name="Go to episodes").click()
+    sync_api.expect(page.get_by_role("heading", name="Following")).to_be_visible()
+
+
+def test_an_address_without_a_podcast(page: sync_api.Page) -> None:
+    page.goto("/subscriptions")
+    page.get_by_role("searchbox").fill("http://history.test/missing")
+    page.keyboard.press("Enter")
+    sync_api.expect(page.get_by_text("Couldn't fetch the feed: HTTP 404")).to_be_visible()
