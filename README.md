@@ -23,7 +23,7 @@ Browser tests, against the built web app and fake podcasts (needs Google Chrome)
 
 ```sh
 (cd web && npm run build)
-uv run --group browser pytest browser_tests --browser-channel chrome    # --headed to watch
+uv run --group browser pytest browser_tests --browser-channel chrome -n 4    # --headed to watch
 ```
 
 Run locally (API on :8000, Vite on :5173 proxying to it):

@@ -49,7 +49,10 @@ test = [
     "anyio>=4.9.0",
     "asgi-lifespan>=2.1.0",
 ]
-browser = ["pytest-playwright>=0.7.0"]
+browser = [
+    "pytest-playwright>=0.7.0",
+    "pytest-xdist>=3.8",
+]
 
 [tool.uv]
 # A deployed application, not a distributable package, but it's built and installed in the

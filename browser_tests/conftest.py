@@ -1,6 +1,7 @@
 import collections.abc
 import os
 import pathlib
+import shutil
 import socket
 import subprocess
 import time
@@ -21,11 +22,12 @@ sync_api.expect.set_options(timeout=15_000)
 class Server:
     """The app in its own process, so that a test can stop it and start it again."""
 
-    def __init__(self, directory: pathlib.Path) -> None:
+    def __init__(self, directory: pathlib.Path, database: pathlib.Path) -> None:
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
         self.url = f"http://localhost:{self.port}"
+        shutil.copy(database, directory / "podpod.db")
         self.env = os.environ | {
             "PODPOD_SECRET_KEY": "browser-tests",
             "PODPOD_PUBLIC_URL": self.url,
@@ -35,7 +37,6 @@ class Server:
             "PODPOD_BACKGROUND_JOBS": "false",
             "PYTHONPATH": os.pathsep.join([str(ROOT), str(ROOT / "server")]),
         }
-        subprocess.run(["podpod", "migrate"], env=self.env, check=True)
 
     def start(self) -> None:
         command = ["granian", "--interface", "asgi", "--factory", "--port", str(self.port)]
@@ -55,11 +56,20 @@ class Server:
         self.process.wait(20)
 
 
+@pytest.fixture(scope="session")
+def empty_database(tmp_path_factory: pytest.TempPathFactory) -> pathlib.Path:
+    """Creating one takes a second: each test gets a copy."""
+    path = tmp_path_factory.mktemp("database") / "podpod.db"
+    env = os.environ | {"PODPOD_SECRET_KEY": "browser-tests", "PODPOD_DATABASE_PATH": str(path)}
+    subprocess.run(["podpod", "migrate"], env=env, check=True)
+    return path
+
+
 @pytest.fixture
-def server(tmp_path: pathlib.Path) -> collections.abc.Iterator[Server]:
+def server(tmp_path: pathlib.Path, empty_database: pathlib.Path) -> collections.abc.Iterator[Server]:
     if not (DIST / "index.html").exists():
         pytest.fail("Build the web app first: cd web && npm run build")
-    server = Server(tmp_path)
+    server = Server(tmp_path, empty_database)
     server.start()
     yield server
     server.stop()
