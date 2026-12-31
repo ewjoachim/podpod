@@ -10,6 +10,7 @@ _TAGS = {t: t for t in ("p", "br", "ul", "ol", "li", "b", "strong", "i", "em", "
 }
 _HIDDEN = {"script", "style"}
 _HAS_LAYOUT = re.compile(r"<(?:p|br|div|li)\b", re.IGNORECASE)
+_TAG = re.compile(r"<[^>]*>")
 _URL = re.compile(r"(https?://[^\s<>\"]*[^\s<>\".,;:!?)\]'»])")
 
 
@@ -62,3 +63,9 @@ def to_html(description: str) -> str:
     writer.feed(description)
     writer.close()
     return "".join(writer.out)
+
+
+def excerpt(description: str, length: int = 300) -> str:
+    """The beginning, as plain text."""
+    text = html.unescape(_TAG.sub(" ", to_html(description)))
+    return " ".join(text.split())[:length]

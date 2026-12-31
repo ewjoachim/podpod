@@ -458,6 +458,17 @@
             ],
             "title": "Author"
           },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -519,6 +530,7 @@
           "author",
           "artwork_url",
           "link",
+          "description",
           "last_success_at",
           "last_error"
         ],

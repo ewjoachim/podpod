@@ -29,3 +29,8 @@ LINK = '<a href="{0}" target="_blank" rel="noopener noreferrer">'
 )
 def test_to_html(description: str, expected: str) -> None:
     assert notes.to_html(description) == expected
+
+
+def test_excerpt() -> None:
+    assert notes.excerpt("<p>One &amp; two</p>\n<p>three</p><script>no</script>") == "One & two three"
+    assert notes.excerpt("word " * 100, length=9) == "word word"
