@@ -280,6 +280,7 @@ main > .link.error, .panel > .link.error { margin: 0.5rem 16px; }
 .version { margin-left: auto; font-size: 0.8rem; opacity: 0.7; }
 [hidden] { display: none !important; }
 
+pre { white-space: pre-wrap; }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
 th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }

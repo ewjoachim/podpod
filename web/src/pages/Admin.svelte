@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, errorMessage, type AdminUser, type Invite, type InviteCreated, type Me } from '../lib/api';
   import PageTitle from '../lib/PageTitle.svelte';
+  import { read } from '../lib/playback-log';
 
   let { me }: { me: Me } = $props();
 
@@ -59,6 +60,7 @@
     await load();
   }
 
+  const playbackLog = read().reverse().join('\n');
   const date = (iso: string | null | undefined): string => (iso ? new Date(iso).toLocaleDateString() : '—');
   const who = (u: { display_name: string | null; email: string | null } | null | undefined): string =>
     u ? (u.display_name ?? u.email ?? '?') : '—';
@@ -140,5 +142,12 @@
         </tbody>
       </table>
     </div>
+  </section>
+
+  <section>
+    <h2>Playback log</h2>
+    <p class="muted small">What happened to the sound on this device, latest first.</p>
+    <button onclick={() => navigator.clipboard.writeText(playbackLog)}>Copy</button>
+    <pre class="small break">{playbackLog}</pre>
   </section>
 </main>

@@ -2,6 +2,7 @@ import { m } from '../paraglide/messages.js';
 import type { Episode, StackItem, Subscription } from './api';
 import { downloads, syncDownloads } from './downloads.svelte';
 import { record } from './outbox';
+import { log, watch } from './playback-log';
 import { drop, loadStack, stack } from './stack.svelte';
 
 export type Playable = Omit<StackItem, 'section'>;
@@ -24,6 +25,7 @@ export const player = $state({
 const audio = document.createElement('audio');
 audio.preload = 'auto';
 document.body.append(audio);
+watch(audio);
 
 let listened = 0;
 let startAt: number | null = null; // where to start once the new episode's metadata is there
@@ -123,6 +125,7 @@ function resume(): void {
   }
   rewindAfterPause();
   audio.play().catch((e: DOMException) => {
+    log(`play refused: ${e.name}`);
     // NotAllowedError: iOS wants a tap, and the play button is there for it.
     if (e.name !== 'AbortError') player.loading = false;
   });
@@ -264,7 +267,10 @@ addEventListener('pagehide', () => {
 
 function handle(action: MediaSessionAction, handler: MediaSessionActionHandler): void {
   try {
-    navigator.mediaSession?.setActionHandler(action, handler);
+    navigator.mediaSession?.setActionHandler(action, (details) => {
+      log(`button: ${action}`);
+      handler(details);
+    });
   } catch {
     // This browser doesn't know that action.
   }
