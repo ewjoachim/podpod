@@ -163,7 +163,7 @@ h3 a { display: flex; align-items: center; gap: 10px; min-height: 34px; color: i
 
 .excerpt { margin-bottom: 8px; }
 .excerpt p { margin: 0; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.order { display: block; margin-left: auto; }
+.order { align-self: center; margin: -10px -12px -10px -8px; color: var(--link); }
 
 .back { margin-left: -12px; }
 header.show h1 a { color: inherit; font-weight: inherit; }

@@ -220,7 +220,7 @@ def test_showing_the_oldest_first(page: sync_api.Page) -> None:
     before = list(listening.saved_stack(page))
     page.get_by_role("button", name="Show oldest first").click()
     titles = page.locator("ul.episodes .title")
-    sync_api.expect(titles).to_have_text(["Rome 1/2", "Oslo", "Rome 2/2", "Paris"])
+    sync_api.expect(titles).to_have_text(["Paris", "Rome 1/2", "Oslo", "Rome 2/2"])
     listening.choose(page, "Oslo", "Mark several as played")
     page.get_by_role("button", name="All older").click()
     sync_api.expect(page.locator(".pill")).to_have_text(["Played", "Played", "2/2"])

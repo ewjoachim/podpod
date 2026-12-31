@@ -27,15 +27,14 @@
   const path = () => ({ params: { path: { subscription_id: id } } });
 
   /** Only how this page shows them: what plays first doesn't change. */
-  let oldestFirst = $state(false);
+  let oldestFirst = $state({ new: false, old: false });
   // The server lists what plays first at the top: the followed ones oldest first, then the backlog newest first.
   let toFollow = $derived(episodes.filter((ep) => ep.side === 'new'));
-  let following = $derived(oldestFirst ? toFollow : [...toFollow].reverse());
-  let backlog = $derived.by(() => {
-    const newestFirst = episodes.filter((ep) => ep.side === 'old');
-    return oldestFirst ? newestFirst.sort(byDate) : newestFirst;
-  });
-  let listed = $derived(oldestFirst ? [...backlog, ...following] : [...following, ...backlog]);
+  let following = $derived(oldestFirst.new ? toFollow : [...toFollow].reverse());
+  let newestBacklog = $derived(episodes.filter((ep) => ep.side === 'old'));
+  let backlog = $derived(oldestFirst.old ? [...newestBacklog].sort(byDate) : newestBacklog);
+  let listed = $derived([...following, ...backlog]);
+  let byAge = $derived([...(oldestFirst.old ? backlog : [...backlog].reverse()), ...toFollow]);
   let waiting = $derived(episodes.filter((ep) => ep.status === 'open' && !ep.left_out));
 
   async function load(): Promise<void> {
@@ -76,12 +75,12 @@
     marked = [];
   }
 
-  /** Everything on the page between `end` and this episode. */
-  function chooseTo(other: Episode): Promise<void> {
+  /** Everything between `end` and this episode, in the order of the page or of another list. */
+  function chooseTo(other: Episode, list = listed): Promise<void> {
     // By id: the list may have been loaded again since the first tap.
-    const ends = [end!, other].map(({ id }) => listed.findIndex((ep) => ep.id === id));
+    const ends = [end!, other].map(({ id }) => list.findIndex((ep) => ep.id === id));
     end = null;
-    const between = listed.slice(Math.min(...ends), Math.max(...ends) + 1);
+    const between = list.slice(Math.min(...ends), Math.max(...ends) + 1);
     if (making === 'series') return setSeries(between.filter((ep) => !ep.is_video && !ep.left_out), true);
     const ids = between
       .filter((ep) => ep.status === 'open' && ep.id !== player.episode?.episode_id)
@@ -128,8 +127,9 @@
     ];
   }
 
-  const byDate = (a: Episode, b: Episode): number =>
-    Date.parse(a.pub_date) - Date.parse(b.pub_date) || (a.part_index ?? 0) - (b.part_index ?? 0);
+  function byDate(a: Episode, b: Episode): number {
+    return Date.parse(a.pub_date) - Date.parse(b.pub_date) || (a.part_index ?? 0) - (b.part_index ?? 0);
+  }
 
   function partOf({ part_index, part_total }: Episode): string | undefined {
     if (!part_index) return undefined;
@@ -150,19 +150,22 @@
   }
 </script>
 
-{#snippet part(title: string, about: string, list: Episode[])}
+{#snippet part(title: string, about: string, list: Episode[], side: 'new' | 'old')}
+  {const count = $derived(list.filter((ep) => waiting.includes(ep)).length)}
   <div class="row heading">
     <h2 class="grow">{title}</h2>
-    <span class="muted small">{m.to_play({ count: list.filter((ep) => waiting.includes(ep)).length })}</span>
+    <span class="muted small">{m.to_play({ count })}</span>
+    {#if count && list.length > 1}
+      {const label = $derived(oldestFirst[side] ? m.newest_first() : m.oldest_first())}
+      <button class="icon order" aria-label={label} title={label} onclick={() => (oldestFirst[side] = !oldestFirst[side])}>
+        <Icon name={oldestFirst[side] ? 'up' : 'down'} size={18} />
+      </button>
+    {/if}
   </div>
   <p class="muted small about">{about}</p>
   <ul class="line episodes">
     {#each list as ep, i (ep.id)}{@render row(ep, i === 0, i === list.length - 1)}{/each}
   </ul>
-{/snippet}
-
-{#snippet backlogPart()}
-  {#if backlog.length}{@render part(m.backlog(), m.about_backlog(), backlog)}{/if}
 {/snippet}
 
 {#snippet row(ep: Episode, first: boolean, last: boolean)}
@@ -218,8 +221,8 @@
           <span>{m.tap_series_end()}</span>
         {:else}
           <span>{m.tap_last()}</span>
-          <button class="link" onclick={() => chooseTo(listed.at(oldestFirst ? 0 : -1)!)}>{m.all_older()}</button>
-          <button class="link" onclick={() => chooseTo(listed.at(oldestFirst ? -1 : 0)!)}>{m.all_newer()}</button>
+          <button class="link" onclick={() => chooseTo(byAge[0]!, byAge)}>{m.all_older()}</button>
+          <button class="link" onclick={() => chooseTo(byAge.at(-1)!, byAge)}>{m.all_newer()}</button>
         {/if}
         <button class="link" onclick={() => (end = null)}>{m.cancel()}</button>
       </div>
@@ -232,16 +235,13 @@
     {/if}
     {#if sub.feed.last_error}<p class="notice error">{m.last_refresh({ error: serverMessage(sub.feed.last_error) })}</p>{/if}
 
-    {#if episodes.length > 1}
-      <button class="link order" onclick={() => (oldestFirst = !oldestFirst)}>{oldestFirst ? m.newest_first() : m.oldest_first()}</button>
-    {/if}
-    {#if oldestFirst}{@render backlogPart()}{/if}
     {@render part(
       m.following(),
       !following.length ? m.about_following_empty() : backlog.length ? m.about_following() : m.about_following_only(),
       following,
+      'new',
     )}
-    {#if !oldestFirst}{@render backlogPart()}{/if}
+    {#if backlog.length}{@render part(m.backlog(), m.about_backlog(), backlog, 'old')}{/if}
   {/if}
 </main>
 
