@@ -141,11 +141,17 @@ def test_episode_image_and_longest_description() -> None:
         ("<itunes:author>France Inter</itunes:author>", "France Inter"),
         ("<itunes:author>Someone (BBC)</itunes:author>", "Someone (BBC)"),
         ("<managingEditor>ann@show.test (Ann)</managingEditor>", "Ann"),
+        ("<itunes:author>Ann</itunes:author><managingEditor>ann@show.test</managingEditor>", "Ann"),
     ],
 )
 @pytest.mark.parametrize(
-    "owner", ["", "<itunes:owner><itunes:email>a@show.test</itunes:email></itunes:owner>"]
+    "owner",
+    [
+        "",
+        "<itunes:owner><itunes:email>bob@host.test</itunes:email></itunes:owner>",
+        "<itunes:owner>\n<itunes:name>Bob</itunes:name><itunes:email>bob@host.test</itunes:email></itunes:owner>",
+    ],
 )
-def test_author_without_email(tags: str, author: str, owner: str) -> None:
+def test_author_is_not_the_owner(tags: str, author: str, owner: str) -> None:
     feed = feeds.rss(tags, owner).replace("<itunes:author>Someone</itunes:author>", "")
     assert parse.parse_feed(feed.encode()).author == author
