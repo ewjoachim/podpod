@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import { tick } from 'svelte';
   import { api, errorMessage, type SearchResult } from '../lib/api';
   import Icon from '../lib/Icon.svelte';
@@ -19,7 +20,7 @@
       await tick();
       restoreScroll();
     } catch {
-      error = 'No connection.';
+      error = m.no_connection();
     }
   }
 
@@ -30,10 +31,10 @@
 
 <main>
   <header class="row page-title">
-    <button class="icon" aria-label="Back" onclick={() => back('/subscriptions')}><Icon name="back" size={24} /></button>
+    <button class="icon" aria-label={m.back()} onclick={() => back('/subscriptions')}><Icon name="back" size={24} /></button>
     <h1>{name}</h1>
   </header>
   {#if error}<p class="notice error">{error}</p>
   {:else if results}<ResultList {results} />
-  {:else}<p class="muted">Searching…</p>{/if}
+  {:else}<p class="muted">{m.searching()}</p>{/if}
 </main>

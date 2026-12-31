@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import { api, errorMessage, type Episode, type Subscription } from '../lib/api';
   import { hue } from '../lib/colors';
   import PageTitle from '../lib/PageTitle.svelte';
@@ -54,7 +55,7 @@
       });
       error = e ? errorMessage(e) : null;
     } catch {
-      error = 'No connection. Not saved.';
+      error = m.not_saved();
     }
   }
 
@@ -78,20 +79,20 @@
 </script>
 
 <main>
-  <PageTitle title="Skips" back="/subscriptions/{id}/settings" />
+  <PageTitle title={m.skips()} back="/subscriptions/{id}/settings" />
   {#if error}<p class="notice error">{error}</p>{/if}
   {#if sub}
     <div class="segments">
-      <button aria-pressed={side === 'start'} onclick={() => show('start')}>Start</button>
-      <button aria-pressed={side === 'end'} onclick={() => show('end')}>End</button>
+      <button aria-pressed={side === 'start'} onclick={() => show('start')}>{m.start()}</button>
+      <button aria-pressed={side === 'end'} onclick={() => show('end')}>{m.end()}</button>
     </div>
     <p class="row skip-value">
-      <strong class="grow">Skip at {side}</strong>
+      <strong class="grow">{side === 'start' ? m.skip_at_start() : m.skip_at_end()}</strong>
       <output>{skip}s</output>
     </p>
     <div class="row">
       {#each [-5, -1, 1, 5] as delta (delta)}
-        <button class="grow" aria-label="{delta < 0 ? 'Remove' : 'Add'} {Math.abs(delta)} s" onclick={() => set(skip + delta)}>
+        <button class="grow" aria-label={(delta < 0 ? m.remove_seconds : m.add_seconds)({ seconds: Math.abs(delta) })} onclick={() => set(skip + delta)}>
           {delta < 0 ? '−' : '+'}{Math.abs(delta)}
         </button>
       {/each}
@@ -101,6 +102,6 @@
         <SkipPreview {episode} {side} {skip} active={active === episode.id} bind:heard onplay={() => activate(episode)} />
       {/each}
     </div>
-    <button class="primary wide" disabled={heard === null} onclick={() => set(heard!)}>Cut here</button>
+    <button class="primary wide" disabled={heard === null} onclick={() => set(heard!)}>{m.cut_here()}</button>
   {/if}
 </main>

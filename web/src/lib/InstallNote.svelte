@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import { installed } from './downloads.svelte';
 
   const HIDDEN = 'install-note-hidden';
@@ -13,11 +14,8 @@
 
 {#if visible}
   <div class="notice">
-    <p><strong>Install PodPod on your iPhone to listen offline</strong></p>
-    <p>
-      In Safari, tap <strong>⋯</strong>, then <strong>Share</strong>, then <strong>Add to Home Screen</strong>. Keep
-      “Open as Web App” checked.
-    </p>
-    <button class="link" onclick={hide}>Don't show again</button>
+    <p><strong>{m.install_title()}</strong></p>
+    <p>{m.install_steps()}</p>
+    <button class="link" onclick={hide}>{m.dont_show_again()}</button>
   </div>
 {/if}

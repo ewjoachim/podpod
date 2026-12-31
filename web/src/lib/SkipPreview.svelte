@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import { clock, day, type Episode } from './api';
   import Icon from './Icon.svelte';
 
@@ -86,7 +87,7 @@
   <div class="row">
     <button
       class={['round', { primary: !paused }]}
-      aria-label="{paused ? 'Play' : 'Pause'} {episode.title}"
+      aria-label={(paused ? m.play_title : m.pause_title)({ title: episode.title })}
       onclick={() => (paused ? play() : audio.pause())}
     >
       {#if waiting}…{:else}<Icon name={paused ? 'play' : 'pause'} size={20} />{/if}
@@ -94,8 +95,8 @@
     <span class="grow">
       <strong class="ellipsis">{episode.title}</strong>
       <span class={['small', failed ? 'error' : 'muted']}>
-        {#if failed}This episode's audio couldn't be loaded.
-        {:else if waiting}Loading…
+        {#if failed}{m.audio_failed()}
+        {:else if waiting}{m.loading()}
         {:else if !paused}{clock(position)}
         {:else}{day(episode.pub_date)}{/if}
       </span>
@@ -105,7 +106,7 @@
     <input
       type="range"
       class={side}
-      aria-label="Position in {episode.title}"
+      aria-label={m.position_in({ title: episode.title })}
       min={from}
       max={from + shown}
       step="0.1"

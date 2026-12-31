@@ -1,3 +1,5 @@
+import { getLocale } from '../paraglide/runtime.js';
+import { m } from '../paraglide/messages.js';
 import createClient from 'openapi-fetch';
 import type { components, paths } from './api-types';
 
@@ -17,8 +19,21 @@ export async function logout(): Promise<void> {
 /** FastAPI errors are {detail: string} (or a validation list); show something readable. */
 export function errorMessage(error: unknown): string {
   const detail = (error as { detail?: unknown } | undefined)?.detail;
-  if (typeof detail === 'string') return detail;
-  return 'Something went wrong.';
+  return typeof detail === 'string' ? serverMessage(detail) : m.something_wrong();
+}
+
+const SERVER_MESSAGES: [string, (inputs: { reason: string }) => string][] = [
+  ["Search isn't available right now.", m.error_search],
+  ["You're already subscribed to this podcast", m.error_already],
+  ["That doesn't look like a feed URL.", m.error_address],
+  ["Couldn't fetch the feed: ", m.error_fetch],
+  ["That URL isn't a podcast feed: ", m.error_not_feed],
+];
+
+/** What the server says, in the user's language when it's a message we know. */
+export function serverMessage(text: string): string {
+  const [start, message] = SERVER_MESSAGES.find(([start]) => text.startsWith(start)) ?? [];
+  return start && message ? message({ reason: text.slice(start.length) }) : text;
 }
 
 export type Subscription = components['schemas']['SubscriptionOut'];
@@ -43,9 +58,12 @@ export function clock(seconds: number): string {
   return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
 }
 
+/** The browser's own variant of the app's language: "en-GB" and "en-US" write dates differently. */
+export const locale = navigator.languages.find((l) => l.split('-')[0] === getLocale()) ?? getLocale();
+
 /** The year only shows when it isn't this one. */
 export function day(iso: string, month: 'long' | 'short' = 'long'): string {
   const date = new Date(iso);
   const year = date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
-  return date.toLocaleDateString(undefined, { day: 'numeric', month, year });
+  return date.toLocaleDateString(locale, { day: 'numeric', month, year });
 }

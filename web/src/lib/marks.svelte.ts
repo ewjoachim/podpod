@@ -1,3 +1,4 @@
+import { m } from '../paraglide/messages.js';
 import type { StackItem } from './api';
 import type { Action } from './MenuButton.svelte';
 import { player, refresh, stop } from './player.svelte';
@@ -23,7 +24,7 @@ export function playNextAction(item: Omit<StackItem, 'section'>, played = false)
   const { episode_id } = item;
   const asked = stack.items.some((i) => i.episode_id === episode_id && i.section === 'next');
   return {
-    label: asked ? "Actually don't play next" : 'Play next',
+    label: asked ? m.dont_play_next() : m.play_next(),
     async run() {
       if (!asked) playNext({ ...item, section: 'next' }, player.episode?.episode_id);
       if (last.played?.episode_id === episode_id) last.played = null;
@@ -35,11 +36,11 @@ export function playNextAction(item: Omit<StackItem, 'section'>, played = false)
 
 /** The menu entries that open an episode's page and its podcast's. */
 export const goToDetails = ({ episode_id }: { episode_id: string }): Action => ({
-  label: 'Details',
+  label: m.details(),
   run: () => navigate(`/episodes/${episode_id}`),
 });
 export const goToPodcast = ({ subscription_id }: { subscription_id: string }): Action => ({
-  label: 'Go to podcast',
+  label: m.go_to_podcast(),
   run: () => navigate(`/subscriptions/${subscription_id}`),
 });
 

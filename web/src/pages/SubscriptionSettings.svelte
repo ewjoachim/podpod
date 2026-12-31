@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import { api, errorMessage, type Subscription, type SubscriptionPatch } from '../lib/api';
   import Artwork from '../lib/Artwork.svelte';
   import { hue } from '../lib/colors';
@@ -35,7 +36,7 @@
       onchange?.();
       error = e ? errorMessage(e) : null;
     } catch {
-      error = "No connection. Not saved.";
+      error = m.not_saved();
     }
   }
 
@@ -48,7 +49,7 @@
   }
 
   async function unsubscribe(): Promise<void> {
-    if (!confirm(`Unsubscribe from ${sub?.feed.title}?`)) return;
+    if (!confirm(m.confirm_unsubscribe({ title: sub?.feed.title ?? '' }))) return;
     await api.DELETE('/api/subscriptions/{subscription_id}', path());
     navigate('/subscriptions');
   }
@@ -69,7 +70,7 @@
 </script>
 
 <svelte:element this={beside ? 'aside' : 'main'} class={beside && 'panel'}>
-  {#if beside}<h2>Settings</h2>{:else}<PageTitle title="Settings" back="/subscriptions/{id}" />{/if}
+  {#if beside}<h2>{m.settings()}</h2>{:else}<PageTitle title={m.settings()} back="/subscriptions/{id}" />{/if}
   {#if error}<p class="notice error">{error}</p>{/if}
   {#if sub}
     <div class={['row', hue(id)]} hidden={!!beside}>
@@ -77,32 +78,32 @@
       <strong class="show-name">{sub.feed.title ?? sub.feed.url}</strong>
     </div>
 
-    <h2 class="small muted">Filters</h2>
+    <h2 class="small muted">{m.filters()}</h2>
     <div class="card fields">
       <label>
-        <span>Only titles with</span>
-        <input type="text" placeholder="Full show" value={sub.filters.only?.join(', ')} onchange={(e) => filter({ only: words(e) })} />
+        <span>{m.only_titles()}</span>
+        <input type="text" placeholder={m.only_example()} value={sub.filters.only?.join(', ')} onchange={(e) => filter({ only: words(e) })} />
       </label>
       <label>
-        <span>Skip titles with</span>
-        <input type="text" placeholder="Best-of, Rerun" value={sub.filters.skip?.join(', ')} onchange={(e) => filter({ skip: words(e) })} />
+        <span>{m.skip_titles()}</span>
+        <input type="text" placeholder={m.skip_example()} value={sub.filters.skip?.join(', ')} onchange={(e) => filter({ skip: words(e) })} />
       </label>
       <label>
-        <span class="grow">Longer than</span>
+        <span class="grow">{m.longer_than()}</span>
         <input type="number" inputmode="numeric" min="0" value={toMinutes(sub.filters.min_duration_s)} onchange={(e) => filter({ min_duration_s: minutes(e) })} />
         min
       </label>
       <label>
-        <span class="grow">Shorter than</span>
+        <span class="grow">{m.shorter_than()}</span>
         <input type="number" inputmode="numeric" min="0" value={toMinutes(sub.filters.max_duration_s)} onchange={(e) => filter({ max_duration_s: minutes(e) })} />
         min
       </label>
     </div>
 
-    <h2 class="small muted">Playback</h2>
+    <h2 class="small muted">{m.playback()}</h2>
     <div class="card fields">
       <label>
-        Speed
+        {m.speed()}
         <select
           value={sub.speed ?? 1}
           onchange={(e) => patch({ speed: +e.currentTarget.value === 1 ? null : +e.currentTarget.value })}
@@ -111,26 +112,26 @@
         </select>
       </label>
       <label>
-        <span class="grow">Skip at start</span>
+        <span class="grow">{m.skip_at_start()}</span>
         <input type="number" inputmode="numeric" min="0" max="600" value={sub.trim_start_s} onchange={(e) => patch({ trim_start_s: seconds(e) })} />
         s
       </label>
       <label>
-        <span class="grow">Skip at end</span>
+        <span class="grow">{m.skip_at_end()}</span>
         <input type="number" inputmode="numeric" min="0" max="600" value={sub.trim_end_s} onchange={(e) => patch({ trim_end_s: seconds(e) })} />
         s
       </label>
-      <Link href="/subscriptions/{id}/skips">Try skips on the last episodes</Link>
+      <Link href="/subscriptions/{id}/skips">{m.try_skips()}</Link>
     </div>
 
-    <h2 class="small muted">Podcast</h2>
+    <h2 class="small muted">{m.podcast()}</h2>
     <div class="card fields">
       <label>
-        <span>Paused<br /><span class="muted small">Not in Up next</span></span>
+        <span>{m.paused()}<br /><span class="muted small">{m.not_in_up_next()}</span></span>
         <input type="checkbox" checked={sub.paused} onchange={(e) => patch({ paused: e.currentTarget.checked })} />
       </label>
-      <button onclick={refresh} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh'}</button>
+      <button onclick={refresh} disabled={refreshing}>{refreshing ? m.refreshing() : m.refresh()}</button>
     </div>
-    <button class="link error" onclick={unsubscribe}>Unsubscribe</button>
+    <button class="link error" onclick={unsubscribe}>{m.unsubscribe()}</button>
   {/if}
 </svelte:element>

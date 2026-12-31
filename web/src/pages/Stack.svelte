@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import { day, duration, type StackItem } from '../lib/api';
   import Artwork from '../lib/Artwork.svelte';
   import { hue } from '../lib/colors';
@@ -50,34 +51,34 @@
   });
 
   const actions = (item: StackItem): Action[] => [
-    { label: 'Play now', run: () => play(item) },
+    { label: m.play_now(), run: () => play(item) },
     playNextAction(item),
-    { label: 'Mark as played', run: () => markPlayed(item) },
+    { label: m.mark_as_played(), run: () => markPlayed(item) },
     goToDetails(item),
     goToPodcast(item),
   ];
   const progress = (item: StackItem): string =>
-    [item.section === 'next' && 'Play next', item.position_s > 0 && `${duration(Math.max(60, left(item)))} left`]
+    [item.section === 'next' && m.play_next(), item.position_s > 0 && m.time_left({ time: duration(Math.max(60, left(item))) })]
       .filter(Boolean)
       .join(' · ');
 </script>
 
 <main>
-  <h1>Up next</h1>
+  <h1>{m.up_next()}</h1>
   <InstallNote />
   {#if last.played}
     <p class="notice row">
-      <span class="grow">Marked as played: {last.played.title}</span>
-      <button class="link" onclick={() => reopen(last.played!.episode_id)}>Undo</button>
+      <span class="grow">{m.marked_as_played({ title: last.played.title })}</span>
+      <button class="link" onclick={() => reopen(last.played!.episode_id)}>{m.undo()}</button>
     </p>
   {/if}
   {#if first && !wide.current}<PlayerCard episode={first} />{/if}
 
   {#if following.length}
     <div class="row heading">
-      <h2 class="grow">Then</h2>
+      <h2 class="grow">{m.then()}</h2>
       {#if backlog.length || stack.total === stack.items.length}
-        <span class="muted">{duration(newTime)} of content</span>
+        <span class="muted">{m.of_content({ time: duration(newTime) })}</span>
       {/if}
     </div>
     {#each groups as { show, stops } (show.episode_id)}
@@ -101,7 +102,7 @@
   {/if}
 
   {#if backlog.length}
-    <h3>Backlog</h3>
+    <h3>{m.backlog()}</h3>
     <ul class="line episodes timed">
       {#each backlog as { item, startsIn }, i (item.episode_id)}
         <EpisodeRow
@@ -119,8 +120,8 @@
     </ul>
   {/if}
   {#if stack.total > stack.items.length}
-    <p class="muted small">{stack.total - stack.items.length} more</p>
+    <p class="muted small">{m.more_count({ count: stack.total - stack.items.length })}</p>
   {:else if stack.loaded && !stack.total}
-    <p class="muted">Nothing left. <Link href="/subscriptions">Add a podcast</Link></p>
+    <p class="muted">{m.nothing_left()} <Link href="/subscriptions">{m.add_a_podcast()}</Link></p>
   {/if}
 </main>

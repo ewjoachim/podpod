@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { m } from '../paraglide/messages.js';
   import { flip } from 'svelte/animate';
   import { fromAction } from 'svelte/attachments';
   import { dragHandle, dragHandleZone, TRIGGERS, type DndEvent } from 'svelte-dnd-action';
-  import { api, errorMessage, type Me, type Subscription } from '../lib/api';
+  import { api, errorMessage, serverMessage, type Me, type Subscription } from '../lib/api';
   import Artwork from '../lib/Artwork.svelte';
   import { hue } from '../lib/colors';
   import Icon from '../lib/Icon.svelte';
@@ -44,7 +45,7 @@
       });
       error = e ? errorMessage(e) : null;
     } catch {
-      error = 'No connection.';
+      error = m.no_connection();
     }
     if (error) subs = saved;
     else saved = detail.items;
@@ -53,17 +54,17 @@
 
 <main>
   <div class="row title-row">
-    <h1 class="grow">Podcasts</h1>
-    <Link href="/import" class="button">Import</Link>
+    <h1 class="grow">{m.podcasts()}</h1>
+    <Link href="/import" class="button">{m.import()}</Link>
   </div>
   <SearchField />
   {#if error}<p class="notice error">{error}</p>{/if}
 
   {#if subs.length}
-    <h2 class="order-title">Your order</h2>
+    <h2 class="order-title">{m.your_order()}</h2>
     <ol
       class="shows"
-      aria-label="Your order"
+      aria-label={m.your_order()}
       {@attach fromAction(dragHandleZone<Subscription>, () => ({ items: subs, flipDurationMs: FLIP_MS, dropTargetStyle: {} }))}
       onconsider={drag}
       onfinalize={drop}
@@ -71,13 +72,13 @@
       {#each subs as sub, i (sub.id)}
         <li class={['show', hue(sub.id)]} aria-label={sub.feed.title} animate:flip={{ duration: FLIP_MS }}>
           <span class="rank muted">{i + 1}</span>
-          <span class="handle muted" {@attach fromAction(dragHandle)} aria-label="Move {sub.feed.title}"><Icon name="drag" /></span>
+          <span class="handle muted" {@attach fromAction(dragHandle)} aria-label={m.move({ title: sub.feed.title ?? '' })}><Icon name="drag" /></span>
           <Link href="/subscriptions/{sub.id}" class="row">
             <Artwork url={sub.feed.artwork_url} size={50} />
             <span class="grow">
               <strong class="ellipsis show-name">{sub.feed.title ?? sub.feed.url}</strong>
-              <span class="muted small">{sub.following_count} following · {sub.backlog_count} in backlog{sub.paused ? ' · paused' : ''}</span>
-              {#if sub.feed.last_error}<span class="error small">{sub.feed.last_error}</span>{/if}
+              <span class="muted small">{m.counts({ following: sub.following_count, backlog: sub.backlog_count })}{sub.paused ? ` · ${m.paused_note()}` : ''}</span>
+              {#if sub.feed.last_error}<span class="error small">{serverMessage(sub.feed.last_error)}</span>{/if}
             </span>
             <span class="muted"><Icon name="next" size={18} /></span>
           </Link>
@@ -89,7 +90,7 @@
   {#if !wide.current}
     <p class="row links">
       {#if me.is_admin}<Link href="/admin">Admin</Link>{/if}
-      <button class="link" onclick={signOut}>Sign out</button>
+      <button class="link" onclick={signOut}>{m.sign_out()}</button>
       <span class="version muted small">{version}</span>
     </p>
   {/if}
