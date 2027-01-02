@@ -108,7 +108,7 @@ def test_old_episodes_take_turns_and_new_ones_go_next() -> None:
 def test_sampled_shows_come_by_rank_after_the_last_one() -> None:
     w = World(story=2)
     w.play("h9", "C1", "T1")
-    assert w.stack() == "T1 T2 C1 C2 h9 S1 S2 t9 c9 h8 t8 c8 h7 t7 c7"
+    assert w.stack() == "T1 T2 C1 C2 h9 S1 S2 c9 h8 t9 c8 h7 t8 c7 t7"
 
 
 def test_marking_a_sample_as_played_goes_back_to_the_previous_show() -> None:
@@ -161,6 +161,16 @@ def test_group_across_the_pivot_is_new() -> None:
     w.update("t9", group_key="g", part_index=1)
     w.add("T3", group_key="g", part_index=2)
     assert w.stack().startswith("t9 T3 T1 T2 S1 ")
+
+
+def test_starting_an_old_episode_uses_its_shows_turn() -> None:
+    w = World()
+    w.drain_new()
+    assert w.stack() == "h9 c9 t9 h8 c8 t8 h7 c7 t7"
+    w.play("h9")
+    assert w.stack() == "h9 c9 t9 h8 c8 t8 h7 c7 t7"
+    w.play_next("c7")
+    assert w.stack() == "h9 c7 t9 h8 c9 t8 h7 c8 t7"
 
 
 def test_old_group_is_one_turn_and_is_not_split_by_a_new_episode() -> None:

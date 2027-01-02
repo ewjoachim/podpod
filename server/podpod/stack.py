@@ -7,7 +7,7 @@ first). In order:
 2. The show of the last of these: its unfinished episodes, then its new side.
 3. Other shows with an unfinished episode, by rank, each followed by the rest of its new side.
 4. The new side of the other shows, by rank.
-5. The old sides, one item per show in turn.
+5. The old sides, one item per show in turn, starting with the show not heard for the longest.
 
 A multi-part series counts as one item.
 """
@@ -169,7 +169,9 @@ def build_stack(
     play_next = [e for _, _, e in asked]
     # By the time the rest plays, these are over, and the last one asked for is the last one played.
     last = play_next[-1] if play_next else last_played
-    over = {e.id for e in [last_played, *play_next] if e is not None}
+    before_the_rest = [e for e in [last_played, *play_next] if e is not None]
+    over = {e.id for e in before_the_rest}
+    heard = {e.show_id: i for i, e in enumerate(before_the_rest, 1)}
     for s in ranked:
         s.unfinished = [e for e in s.unfinished if e.id not in over]
 
@@ -187,7 +189,7 @@ def build_stack(
         for s in others:
             yield "new", itertools.chain.from_iterable(s.new)
         never = dt.datetime.min.replace(tzinfo=dt.UTC)
-        turns = sorted(ranked, key=lambda s: (s.last_completed_at or never, s.rank))
+        turns = sorted(ranked, key=lambda s: (heard.get(s.id, 0), s.last_completed_at or never, s.rank))
         for turn in itertools.zip_longest(*(s.old for s in turns), fillvalue=()):
             yield "old", itertools.chain.from_iterable(turn)
 
