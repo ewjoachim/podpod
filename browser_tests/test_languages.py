@@ -7,7 +7,7 @@ from playwright import sync_api
 @pytest.mark.browser_context_args(locale="fr-FR")
 def test_french(page: sync_api.Page) -> None:
     page.goto("/")
-    sync_api.expect(page.get_by_role("heading", name="File d’attente")).to_be_visible()
+    sync_api.expect(page.get_by_role("heading", name="File d\u2019attente")).to_be_visible()
     assert page.locator("html").get_attribute("lang") == "fr"
     page.goto("/subscriptions")
     page.get_by_role("link", name="Tech").click()
