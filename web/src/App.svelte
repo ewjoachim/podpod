@@ -105,7 +105,7 @@
     <footer class="bottom">
       {#if playerEpisode}<PlayerBar episode={playerEpisode} />{/if}
       <nav>
-        <Link href="/" current={page === 'stack'}>{m.queue()}</Link>
+        <Link href="/" current={page === 'stack'}>{m.listen()}</Link>
         <Link href="/subscriptions" current={page !== 'stack'}>{m.podcasts()}</Link>
       </nav>
     </footer>

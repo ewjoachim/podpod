@@ -67,7 +67,7 @@
 </script>
 
 <main>
-  <h1>{m.queue()}</h1>
+  <h1>{m.listen()}</h1>
   <InstallNote />
   <PlayedNotice />
   {#if first}

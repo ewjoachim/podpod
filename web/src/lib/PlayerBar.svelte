@@ -2,7 +2,7 @@
   import { m } from '../paraglide/messages.js';
   import Artwork from './Artwork.svelte';
   import { duration } from './api';
-  import { current, image, left, player, type Playable } from './player.svelte';
+  import { current, image, left, player, skip, type Playable } from './player.svelte';
   import PlayButton from './PlayButton.svelte';
   import PlayerSheet from './PlayerSheet.svelte';
 
@@ -20,13 +20,15 @@
     <button class="row grow open" aria-haspopup="dialog" onclick={() => (open = true)}>
       <Artwork url={image(episode)} size={50} />
       <span class="grow">
-        <span class="title">{episode.title}</span>
+        <span class="marquee"><span style:animation-duration="{Math.max(6, episode.title.length * 0.2)}s">{episode.title}</span></span>
         <span class={['ellipsis', 'small', error ? 'error' : 'muted']}>
           {error ?? (total ? m.time_left({ time: duration(Math.max(60, left(episode))) }) : '')}
         </span>
       </span>
     </button>
+    <button class="icon" aria-label={m.back_15()} disabled={!loaded} onclick={() => skip(-15)}>−15</button>
     <PlayButton {episode} size={26} />
+    <button class="icon" aria-label={m.forward_30()} disabled={!loaded} onclick={() => skip(30)}>+30</button>
   </div>
 </section>
 {#if open}<PlayerSheet {episode} onclose={() => (open = false)} />{/if}
