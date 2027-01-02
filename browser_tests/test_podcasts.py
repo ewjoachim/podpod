@@ -199,7 +199,7 @@ def test_episode_page(page: sync_api.Page) -> None:
     sync_api.expect(page.get_by_role("heading", name="Following")).to_be_visible()
     page.go_back()
     page.get_by_role("button", name="Back", exact=True).click()
-    sync_api.expect(page.get_by_role("heading", name="Up next")).to_be_visible()
+    sync_api.expect(page.get_by_role("heading", name="Queue")).to_be_visible()
     listening.choose(page, "Story 1", "Go to podcast")
     sync_api.expect(page.get_by_role("heading", name="Story")).to_be_visible()
 

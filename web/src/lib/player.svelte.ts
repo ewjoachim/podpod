@@ -51,11 +51,21 @@ export const image = (episode: Playable): string | null => episode.image_url ?? 
 /** What's playing, or what would play. */
 export const upFirst = (): Playable | undefined => player.episode ?? stack.items[0];
 
+/** Where an episode is, whether or not it's the one in the player. */
+export function current(episode: Playable): { loaded: boolean; playing: boolean; position: number; total: number } {
+  const loaded = player.episode?.episode_id === episode.episode_id;
+  return {
+    loaded,
+    playing: loaded && player.playing,
+    position: loaded ? player.position : episode.position_s,
+    total: (loaded && player.duration) || episode.duration_s || 0,
+  };
+}
+
 /** How long the rest of an episode takes, at its podcast's speed and without the skipped parts. */
 export function left(episode: Playable): number {
-  const loaded = player.episode?.episode_id === episode.episode_id;
-  const total = (loaded && player.duration) || episode.duration_s || 0;
-  const from = Math.max(loaded ? player.position : episode.position_s, episode.trim_start_s);
+  const { position, total } = current(episode);
+  const from = Math.max(position, episode.trim_start_s);
   return Math.max(0, total - episode.trim_end_s - from) / (episode.speed ?? 1);
 }
 

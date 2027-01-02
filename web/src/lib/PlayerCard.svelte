@@ -1,29 +1,27 @@
 <script lang="ts">
   import { m } from '../paraglide/messages.js';
   import Artwork from './Artwork.svelte';
-  import { clock, duration } from './api';
+  import { clock, day, duration } from './api';
   import { downloads } from './downloads.svelte';
   import Icon from './Icon.svelte';
   import { goToDetails, goToPodcast, markPlayed } from './marks.svelte';
   import Link from './Link.svelte';
   import MenuButton from './MenuButton.svelte';
-  import { image, left, play, player, seekTo, skip, toggle, type Playable } from './player.svelte';
+  import { current, image, left, player, seekTo, skip, type Playable } from './player.svelte';
+  import PlayButton from './PlayButton.svelte';
 
   /** What's playing, or what would play. */
-  let { episode }: { episode: Playable } = $props();
+  let { episode, menu = true }: { episode: Playable; menu?: boolean } = $props();
 
-  let loaded = $derived(player.episode?.episode_id === episode.episode_id);
-  let position = $derived(loaded ? player.position : episode.position_s);
-  let total = $derived((loaded && player.duration) || episode.duration_s || 0);
+  let { loaded, position, total } = $derived(current(episode));
   let actions = $derived([
     { label: m.mark_as_played(), run: () => markPlayed(episode) },
     goToDetails(episode),
     goToPodcast(episode),
   ]);
-  let playing = $derived(loaded && player.playing);
 </script>
 
-<section class="card player-card" aria-label={m.player()}>
+<section class="card player-card" aria-label={menu ? m.player() : undefined}>
   <div class="row">
     <Artwork url={image(episode)} size={76} />
     <span class="grow">
@@ -32,10 +30,9 @@
         {#if downloads.has(episode.episode_id)}<Icon name="saved" size={14} label={m.on_this_device()} />{/if}
       </span>
       <Link href="/episodes/{episode.episode_id}" class="title">{episode.title}</Link>
+      {#if !menu}<span class="muted small">{day(episode.pub_date)}</span>{/if}
     </span>
-    <MenuButton class="icon muted" label={m.more()} {actions}>
-      <Icon name="more" />
-    </MenuButton>
+    {#if menu}<MenuButton class="icon muted" label={m.more()} {actions}><Icon name="more" /></MenuButton>{/if}
   </div>
   {#if loaded && player.error}<p class="error small">{player.error}</p>{/if}
   <input
@@ -54,13 +51,7 @@
   </div>
   <div class="row controls">
     <button class="icon" aria-label={m.back_15()} disabled={!loaded} onclick={() => skip(-15)}>−15</button>
-    <button
-      class="primary round"
-      aria-label={(playing ? m.pause_title : m.play_title)({ title: episode.title })}
-      onclick={() => (loaded ? toggle() : play(episode))}
-    >
-      {#if loaded && player.loading}…{:else}<Icon name={playing ? 'pause' : 'play'} size={30} />{/if}
-    </button>
+    <PlayButton {episode} size={30} />
     <button class="icon" aria-label={m.forward_30()} disabled={!loaded} onclick={() => skip(30)}>+30</button>
   </div>
 </section>

@@ -10,9 +10,10 @@ def test_position_is_saved_and_resumed(page: sync_api.Page) -> None:
     page.goto("/")
     listening.play(page, "Science 1")
     assert page.evaluate("navigator.mediaSession.metadata.title") == "Science 1"
-    page.get_by_role("button", name="Forward 30 seconds").click()
+    sheet = listening.open_player(page)
+    sheet.get_by_role("button", name="Forward 30 seconds").click()
     listening.wait_for_position(page, 30)
-    listening.player(page).get_by_role("button", name="Pause").click()
+    sheet.get_by_role("button", name="Pause").click()
     listening.wait_for_stack(page, lambda stack: stack["Science 1"]["position_s"] > 30)
 
     page.reload()
@@ -32,8 +33,11 @@ def test_next_episode_starts_by_itself(page: sync_api.Page) -> None:
 
 
 def mark_current_as_played(page: sync_api.Page) -> None:
-    listening.player(page).get_by_role("button", name="More").click()
-    page.get_by_role("menuitem", name="Mark as played").click()
+    sheet = listening.open_player(page)
+    sheet.get_by_role("button", name="Mark as played").click()
+    sync_api.expect(sheet.get_by_role("link", name="Tech 2")).to_be_visible()
+    sync_api.expect(sheet.get_by_text("Marked as played: Tech 1")).to_be_visible()
+    sheet.get_by_role("button", name="Close").click()
     listening.expect_order(page, "Tech 2", "Tech 3")
     listening.wait_for_stack(page, lambda stack: "Tech 1" not in stack)
 
@@ -53,6 +57,19 @@ def test_marking_a_paused_episode_starts_nothing(page: sync_api.Page) -> None:
     mark_current_as_played(page)
     sync_api.expect(listening.player(page).get_by_role("button", name="Play Tech 2")).to_be_visible()
     assert listening.audio(page, "paused")
+
+
+def test_player_on_every_page(page: sync_api.Page) -> None:
+    page.goto("/")
+    sync_api.expect(listening.player(page)).to_contain_text("Tech 1")
+    page.get_by_role("link", name="Podcasts").click()
+    sheet = listening.open_player(page)
+    sheet.get_by_role("link", name="Details").click()
+    sync_api.expect(sheet).to_be_hidden()
+    sync_api.expect(page.get_by_role("heading", name="Tech 1", exact=True)).to_be_visible()
+    listening.open_player(page)
+    page.go_back()
+    sync_api.expect(sheet).to_be_hidden()
 
 
 def test_show_becomes_current_after_30_seconds(page: sync_api.Page, server: conftest.Server) -> None:
@@ -102,8 +119,7 @@ def test_back_online_while_an_attempt_is_failing(page: sync_api.Page) -> None:
             route.abort()
 
     page.route("**/api/episodes/*/state", fail, times=2)
-    listening.player(page).get_by_role("button", name="More").click()
-    page.get_by_role("menuitem", name="Mark as played").click()
+    listening.choose(page, "Tech 1", "Mark as played")
     deadline = time.monotonic() + 10
     while len(attempts) < 2:
         assert time.monotonic() < deadline
