@@ -18,15 +18,13 @@
     /** Shown before the title: the podcast, when the list mixes several. */
     artwork?: string | null;
     above?: string;
-    /** After `above`, and never cut. */
-    date?: string;
     note?: string;
     pill?: string;
     dim?: boolean;
     first?: boolean;
     last?: boolean;
   };
-  let { episode, actions, onpick, picked, hue, time, artwork, above, date, note, pill, dim, first, last }: Props = $props();
+  let { episode, actions, onpick, picked, hue, time, artwork, above, note, pill, dim, first, last }: Props = $props();
 
   let current = $derived(player.episode?.episode_id === episode.episode_id);
 </script>
@@ -46,7 +44,7 @@
   {#if artwork !== undefined}<Artwork url={artwork} size={38} />{/if}
   <span class="grow">
     {#if above}
-      <span class="above muted small"><span class="ellipsis">{above}</span>{#if date}<span>&nbsp;· {date}</span>{/if}</span>
+      <span class="ellipsis muted small">{above}</span>
     {/if}
     <span class="ellipsis title">{episode.title}</span>
     {#if note}<span class="ellipsis muted small">{note}</span>{/if}

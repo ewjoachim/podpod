@@ -1,26 +1,32 @@
 <script lang="ts">
   import { m } from '../paraglide/messages.js';
+  import Artwork from './Artwork.svelte';
   import { duration } from './api';
-  import Icon from './Icon.svelte';
-  import Link from './Link.svelte';
-  import { left, player, skip, toggle } from './player.svelte';
+  import { current, image, left, player, type Playable } from './player.svelte';
+  import PlayButton from './PlayButton.svelte';
+  import PlayerSheet from './PlayerSheet.svelte';
+
+  /** What's playing, or what would play. */
+  let { episode }: { episode: Playable } = $props();
+
+  let open = $state(false);
+  let { loaded, position, total } = $derived(current(episode));
+  let error = $derived(loaded ? player.error : null);
 </script>
 
-{#if player.episode}
-  <section class="player-bar" aria-label={m.player()}>
-    <progress aria-label={m.position()} max={player.duration || 1} value={player.position}></progress>
-    <div class="row">
-      <Link href="/" class="grow">
-        <strong class="ellipsis">{player.episode.title}</strong>
-        <span class={['ellipsis', 'small', player.error ? 'error' : 'muted']}>
-          {player.error ?? (player.duration ? m.time_left({ time: duration(Math.max(60, left(player.episode))) }) : '')}
+<section class="player-bar" aria-label={m.player()}>
+  <progress aria-label={m.position()} max={total || 1} value={position}></progress>
+  <div class="row">
+    <button class="row grow open" aria-haspopup="dialog" onclick={() => (open = true)}>
+      <Artwork url={image(episode)} size={50} />
+      <span class="grow">
+        <span class="title">{episode.title}</span>
+        <span class={['ellipsis', 'small', error ? 'error' : 'muted']}>
+          {error ?? (total ? m.time_left({ time: duration(Math.max(60, left(episode))) }) : '')}
         </span>
-      </Link>
-      <button class="icon" aria-label={m.back_15()} onclick={() => skip(-15)}>−15</button>
-      <button class="primary round" aria-label={(player.playing ? m.pause_title : m.play_title)({ title: player.episode.title })} onclick={toggle}>
-        {#if player.loading}…{:else}<Icon name={player.playing ? 'pause' : 'play'} size={26} />{/if}
-      </button>
-      <button class="icon" aria-label={m.forward_30()} onclick={() => skip(30)}>+30</button>
-    </div>
-  </section>
-{/if}
+      </span>
+    </button>
+    <PlayButton {episode} size={26} />
+  </div>
+</section>
+{#if open}<PlayerSheet {episode} onclose={() => (open = false)} />{/if}

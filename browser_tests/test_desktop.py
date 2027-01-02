@@ -27,7 +27,7 @@ def test_the_name_leads_home(desktop: sync_api.Page) -> None:
     page = desktop
     page.get_by_role("link", name="Podcasts").click()
     page.get_by_role("link", name="PodPod").click()
-    sync_api.expect(page.get_by_role("heading", name="Up next")).to_be_visible()
+    sync_api.expect(page.get_by_role("heading", name="Queue")).to_be_visible()
 
 
 def test_settings_beside_the_episodes(desktop: sync_api.Page) -> None:

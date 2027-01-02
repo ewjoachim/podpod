@@ -5,6 +5,7 @@
   import SideColumn from './lib/SideColumn.svelte';
   import { wide } from './lib/screen';
   import PlayerBar from './lib/PlayerBar.svelte';
+  import { upFirst } from './lib/player.svelte';
   import { navigate, route } from './lib/router.svelte';
   import AddSubscription from './pages/AddSubscription.svelte';
   import Admin from './pages/Admin.svelte';
@@ -64,6 +65,7 @@
     if (episodeId) return 'episode';
     return subscriptionId ? 'podcast' : 'stack';
   });
+  let playerEpisode = $derived(upFirst());
   let params = $derived(new URLSearchParams(route.search));
   let query = $derived(params.get('q') ?? '');
 </script>
@@ -101,9 +103,9 @@
   {/if}
   {#if !wide.current}
     <footer class="bottom">
-      {#if page !== 'stack'}<PlayerBar />{/if}
+      {#if playerEpisode}<PlayerBar episode={playerEpisode} />{/if}
       <nav>
-        <Link href="/" current={page === 'stack'}>{m.up_next()}</Link>
+        <Link href="/" current={page === 'stack'}>{m.queue()}</Link>
         <Link href="/subscriptions" current={page !== 'stack'}>{m.podcasts()}</Link>
       </nav>
     </footer>

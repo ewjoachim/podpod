@@ -15,7 +15,7 @@
 <aside class="side">
   <Link href="/" class="row brand"><img src={logo} alt="" width="40" height="40" /> PodPod</Link>
   <nav>
-    <Link href="/" current={page === 'stack'}>{m.up_next()}</Link>
+    <Link href="/" current={page === 'stack'}>{m.queue()}</Link>
     <Link href="/subscriptions" current={page !== 'stack' && page !== 'admin'}>{m.podcasts()}</Link>
   </nav>
   {#if episode}<PlayerCard {episode} />{/if}

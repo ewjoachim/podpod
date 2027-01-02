@@ -6,11 +6,10 @@
   import EpisodeRow from '../lib/EpisodeRow.svelte';
   import InstallNote from '../lib/InstallNote.svelte';
   import Link from '../lib/Link.svelte';
-  import { goToDetails, goToPodcast, markPlayed, last, playNextAction, reopen } from '../lib/marks.svelte';
+  import { goToDetails, goToPodcast, markPlayed, playNextAction } from '../lib/marks.svelte';
   import type { Action } from '../lib/MenuButton.svelte';
-  import PlayerCard from '../lib/PlayerCard.svelte';
-  import { left, play, refresh, upFirst } from '../lib/player.svelte';
-  import { wide } from '../lib/screen';
+  import PlayedNotice from '../lib/PlayedNotice.svelte';
+  import { current, left, play, refresh, upFirst, type Playable } from '../lib/player.svelte';
   import { stack } from '../lib/stack.svelte';
 
   type Stop = { item: StackItem; startsIn: number };
@@ -50,29 +49,42 @@
     return () => document.removeEventListener('visibilitychange', onvisible);
   });
 
-  const actions = (item: StackItem): Action[] => [
+  const actions = (item: Playable): Action[] => [
     { label: m.play_now(), run: () => play(item) },
-    playNextAction(item),
+    ...(item.episode_id === first?.episode_id ? [] : [playNextAction(item)]),
     { label: m.mark_as_played(), run: () => markPlayed(item) },
     goToDetails(item),
     goToPodcast(item),
   ];
-  const progress = (item: StackItem): string =>
-    [item.section === 'next' && m.play_next(), item.position_s > 0 && m.time_left({ time: duration(Math.max(60, left(item))) })]
-      .filter(Boolean)
-      .join(' · ');
+  /** The time it takes, or what's left of it. */
+  const length = (item: Playable): string => {
+    if (!item.duration_s) return '';
+    const time = duration(Math.max(60, left(item)));
+    return current(item).position > 0 ? m.time_left({ time }) : time;
+  };
+  const about = (item: Playable & { section?: StackItem['section'] }, month?: 'short'): string =>
+    [item.section === 'next' && m.play_next(), length(item), day(item.pub_date, month)].filter(Boolean).join(' · ');
 </script>
 
 <main>
-  <h1>{m.up_next()}</h1>
+  <h1>{m.queue()}</h1>
   <InstallNote />
-  {#if last.played}
-    <p class="notice row">
-      <span class="grow">{m.marked_as_played({ title: last.played.title })}</span>
-      <button class="link" onclick={() => reopen(last.played!.episode_id)}>{m.undo()}</button>
-    </p>
+  <PlayedNotice />
+  {#if first}
+    <ul class="line episodes timed">
+      <EpisodeRow
+        episode={first}
+        actions={actions(first)}
+        hue={hue(first.subscription_id)}
+        time=""
+        artwork={first.artwork_url}
+        above={first.show_title ?? ''}
+        note={about(first, 'short')}
+        first
+        last
+      />
+    </ul>
   {/if}
-  {#if first && !wide.current}<PlayerCard episode={first} />{/if}
 
   {#if following.length}
     <section class="part">
@@ -93,7 +105,7 @@
               actions={actions(item)}
               hue={hue(item.subscription_id)}
               time={duration(startsIn)}
-              note={[progress(item), day(item.pub_date)].filter(Boolean).join(' · ')}
+              note={about(item)}
               first={i === 0}
               last={i === stops.length - 1}
             />
@@ -114,8 +126,8 @@
             hue={hue(item.subscription_id)}
             time={duration(startsIn)}
             artwork={item.artwork_url}
-            above={[progress(item), item.show_title].filter(Boolean).join(' · ')}
-            date={day(item.pub_date, 'short')}
+            above={item.show_title ?? ''}
+            note={about(item, 'short')}
             first={i === 0}
             last={i === backlog.length - 1}
           />

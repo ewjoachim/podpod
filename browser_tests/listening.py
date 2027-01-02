@@ -8,8 +8,8 @@ from playwright import sync_api
 
 
 def titles(page: sync_api.Page) -> sync_api.Locator:
-    """In listening order: the one in the player, then the list."""
-    return page.locator(".player-card .title, ul.episodes .episode .title")
+    """In listening order."""
+    return page.locator("ul.episodes .episode .title")
 
 
 def choose(page: sync_api.Page, title: str, action: str) -> None:
@@ -20,6 +20,12 @@ def choose(page: sync_api.Page, title: str, action: str) -> None:
 
 def player(page: sync_api.Page) -> sync_api.Locator:
     return page.get_by_role("region", name="Player")
+
+
+def open_player(page: sync_api.Page) -> sync_api.Locator:
+    """What the bar at the bottom of a phone opens."""
+    player(page).locator(".open").click()
+    return page.get_by_role("dialog", name="Player")
 
 
 def play(page: sync_api.Page, title: str) -> None:
