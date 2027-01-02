@@ -127,7 +127,7 @@
     <h2 class="small muted">{m.podcast()}</h2>
     <div class="card fields">
       <label>
-        <span>{m.paused()}<br /><span class="muted small">{m.not_in_queue()}</span></span>
+        <span>{m.paused()}<br /><span class="muted small">{m.not_on_listen()}</span></span>
         <input type="checkbox" checked={sub.paused} onchange={(e) => patch({ paused: e.currentTarget.checked })} />
       </label>
       <button onclick={refresh} disabled={refreshing}>{refreshing ? m.refreshing() : m.refresh()}</button>
