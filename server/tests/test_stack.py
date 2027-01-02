@@ -184,6 +184,32 @@ def test_old_group_is_one_turn_and_is_not_split_by_a_new_episode() -> None:
     assert w.stack().startswith("t9 C3 ")
 
 
+def test_series_continues_after_what_was_asked_to_play_next() -> None:
+    w = World()
+    w.drain_new()
+    for part, name in enumerate(["h7", "h8", "h9"], start=1):
+        w.update(name, group_key="g", part_index=part)
+    w.finish("h7")
+    w.play("h8")
+    w.play_next("c9")
+    assert w.stack() == "h8 c9 h9 t9 c8 t8 c7 t7"
+    w.finish("h8")
+    w.play("c9")
+    w.play_next("c7")
+    assert w.stack() == "c9 c7 h9 t9 c8 t8 t7"
+    w.finish("c9", "c7")
+    assert w.stack().startswith("h9 t9 ")
+
+
+def test_series_waits_when_another_show_was_picked() -> None:
+    w = World()
+    w.drain_new()
+    w.update("h8", group_key="g", part_index=1)
+    w.update("h9", group_key="g", part_index=2)
+    w.finish("h8", "c9")
+    assert w.stack().startswith("t9 h9 ")
+
+
 def test_show_order_keeps_series_together() -> None:
     w = World()
     w.add("t1", "t3", group_key="g")
@@ -206,6 +232,8 @@ def test_the_list_is_what_really_plays(seed: int) -> None:
     """
     rng = random.Random(seed)
     w = World()
+    for name in ("S3", "S4", "S5", "h7", "h8"):
+        w.update(name, group_key=name[0], part_index=int(name[1]))
     names = list(w.episodes)
     w.play(*rng.sample(names, 3))
     w.finish(*rng.sample(names, 3))

@@ -3,7 +3,7 @@
 Each show has a new side (from its pivot date on, oldest first) and an old side (before it, newest
 first). In order:
 
-1. The episode being listened to, then those asked to play next.
+1. The episode being listened to, those asked to play next, then the rest of the series I was in.
 2. The show of the last of these: its unfinished episodes, then its new side.
 3. Other shows with an unfinished episode, by rank, each followed by the rest of its new side.
 4. The new side of the other shows, by rank.
@@ -146,6 +146,21 @@ class _Show:
         yield from itertools.chain.from_iterable(self.new)
 
 
+def _rest_of_series(
+    latest_first: collections.abc.Iterable[StackEpisode],
+    rest_of_group: dict[str, list[StackEpisode]],
+    over: collections.abc.Container[str],
+) -> list[StackEpisode]:
+    """What's left of the series I'm in. Episodes asked to play next don't take me out of it."""
+    for e in latest_first:
+        rest = [part for part in rest_of_group[e.id] if part.id not in over]
+        if e.group_key and rest:
+            return rest
+        if not e.play_next_at:
+            break
+    return []
+
+
 def build_stack(
     shows: collections.abc.Iterable[StackShow], episodes: collections.abc.Iterable[StackEpisode]
 ) -> list[tuple[str, Section]]:
@@ -167,18 +182,26 @@ def build_stack(
         if (play_next_at := e.play_next_at) and e.status is None and e is not last_played
     )
     play_next = [e for _, _, e in asked]
-    # By the time the rest plays, these are over, and the last one asked for is the last one played.
-    last = play_next[-1] if play_next else last_played
+    # By the time the rest plays, these are over, and the last of them is the last one played.
     before_the_rest = [e for e in [last_played, *play_next] if e is not None]
+    rest_of_series = _rest_of_series(
+        [*reversed(play_next), *sorted(played, key=_recently_played, reverse=True)],
+        {i: left for s in ranked for i, left in s.rest_of_group.items()},
+        {e.id for e in before_the_rest},
+    )
+    before_the_rest += rest_of_series
+    last = before_the_rest[-1] if before_the_rest else None
     over = {e.id for e in before_the_rest}
     heard = {e.show_id: i for i, e in enumerate(before_the_rest, 1)}
     for s in ranked:
         s.unfinished = [e for e in s.unfinished if e.id not in over]
+        s.old = [item for item in s.old if any(e.id not in over for e in item)]
 
     def sections() -> collections.abc.Iterator[tuple[Section, collections.abc.Iterable[StackEpisode]]]:
         if last_played is not None and last_played.status is None:
             yield "current", [last_played]
         yield "next", play_next
+        yield "current", rest_of_series
         others = [s for s in ranked if last is None or s.id != last.show_id]
         for s in ranked:
             if last is not None and s.id == last.show_id:
